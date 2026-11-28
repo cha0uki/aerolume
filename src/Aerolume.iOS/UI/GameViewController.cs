@@ -107,6 +107,8 @@ sealed class GameViewController : UIViewController
         if (Arg("-yaw") is { } y) sim.OrbitYaw = float.Parse(y, System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("-pitch") is { } p) sim.OrbitPitch = float.Parse(p, System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("-dist") is { } d) sim.OrbitDistance = float.Parse(d, System.Globalization.CultureInfo.InvariantCulture);
+        if (Arg("-lookyaw") is { } ly) sim.LookYaw = float.Parse(ly, System.Globalization.CultureInfo.InvariantCulture);
+        if (Arg("-lookpitch") is { } lp) sim.LookPitch = float.Parse(lp, System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("-joystick") != null) inputMode = InputMode.Joystick;
     }
 

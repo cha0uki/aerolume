@@ -521,29 +521,63 @@ public static class StrokeFont
         return g;
     }
 
-    /// <summary>Character cell: cap height ≈ 0.95·size, advance ≈ 0.8·size (matches FTGL's 0.0135 scale on Vera).</summary>
-    public static float Advance(float sizeX) => 0.8f * sizeX;
+    // Advance widths in ems, after Bitstream Vera Sans (the font OpenGC ships). FTGL renders an em at 1.35 × size.
+    const float EmPerSize = 1.35f;
+    static readonly Dictionary<char, float> advanceEm = new()
+    {
+        [' '] = 0.318f, ['.'] = 0.318f, [','] = 0.318f, ['-'] = 0.361f, [':'] = 0.337f, ['/'] = 0.337f, ['%'] = 0.950f,
+        ['+'] = 0.838f, ['('] = 0.390f, [')'] = 0.390f, ['°'] = 0.500f, ['*'] = 0.500f, ['<'] = 0.838f, ['>'] = 0.838f,
+        ['A'] = .684f, ['B'] = .686f, ['C'] = .698f, ['D'] = .770f, ['E'] = .632f, ['F'] = .575f, ['G'] = .775f, ['H'] = .752f,
+        ['I'] = .295f, ['J'] = .295f, ['K'] = .656f, ['L'] = .557f, ['M'] = .863f, ['N'] = .748f, ['O'] = .787f, ['P'] = .603f,
+        ['Q'] = .787f, ['R'] = .695f, ['S'] = .635f, ['T'] = .611f, ['U'] = .732f, ['V'] = .684f, ['W'] = .989f, ['X'] = .685f,
+        ['Y'] = .611f, ['Z'] = .685f,
+    };
+
+    public static float Advance(char ch, float sizeX)
+    {
+        float em = char.IsDigit(ch) ? 0.636f : advanceEm.TryGetValue(ch, out var a) ? a : char.IsLower(ch) ? 0.58f : 0.636f;
+        return em * EmPerSize * sizeX;
+    }
+
+    public static float Width(string text, float sizeX) { float w = 0; foreach (var ch in text) w += Advance(ch, sizeX); return w; }
+
+    static readonly Dictionary<char, (float min, float max)> bounds = new();
+    static (float min, float max) Bounds(char ch)
+    {
+        if (bounds.TryGetValue(ch, out var b)) return b;
+        float mn = float.MaxValue, mx = float.MinValue;
+        foreach (var st in Glyph(ch)) foreach (var v in st) { mn = MathF.Min(mn, v.X); mx = MathF.Max(mx, v.X); }
+        if (mn > mx) { mn = 0; mx = 0; }
+        return bounds[ch] = (mn, mx);
+    }
 
     public static void Draw(Canvas c, float x, float y, string text, float sx, float sy)
     {
-        float ux = sx * 0.15f, uy = sy * 0.158f;
+        // Cap height ≈ 0.98 × size (Vera's 0.73 em); the digit grid is 4 units wide, ink ≈ 0.78 × advance.
+        float uy = sy * 0.98f / 6f;
+        float uxBase = 0.78f * 0.636f * EmPerSize * sx / 4f;
         float width = MathF.Max(0.1f * MathF.Min(sx, sy), 0.16f);
         float pen = x;
         foreach (var ch in text)
         {
+            float adv = Advance(ch, sx);
             bool lower = char.IsLower(ch);
-            float lx = lower ? ux * 0.82f : ux, ly = lower ? uy * 0.78f : uy;
+            float ux = lower ? uxBase * 0.85f : uxBase, ly = lower ? uy * 0.75f : uy;
+            var (mn, mx) = Bounds(ch);
+            float ink = (mx - mn) * ux;
+            if (ink > 0.86f * adv) { ux *= 0.86f * adv / ink; ink = 0.86f * adv; }
+            float ox = pen + (adv - ink) * 0.5f - mn * ux;
             foreach (var stroke in Glyph(ch))
             {
                 if (stroke.Length == 1) continue;
                 for (int i = 0; i + 1 < stroke.Length; i++)
                 {
-                    var a = c.Xf(pen + 0.08f * sx + stroke[i].X * lx, y + stroke[i].Y * ly);
-                    var b = c.Xf(pen + 0.08f * sx + stroke[i + 1].X * lx, y + stroke[i + 1].Y * ly);
+                    var a = c.Xf(ox + stroke[i].X * ux, y + stroke[i].Y * ly);
+                    var b = c.Xf(ox + stroke[i + 1].X * ux, y + stroke[i + 1].Y * ly);
                     c.Line(a, b, width);
                 }
             }
-            pen += lower ? Advance(sx) * 0.86f : Advance(sx);
+            pen += adv;
         }
     }
 }
@@ -648,7 +682,7 @@ public abstract class RenderObject
     public static readonly DataSource Data = new();
     protected FontManager m_pFontManager => Fonts;
     protected DataSource m_pDataSource => Data;
-    public static float FramesPerSecond = 60;
+    public static float FramesPerSecond = DataRefs.FLT_MISS;   // the gauges hide their FPS counter when missing
     protected float GetFPS() => FramesPerSecond;
 
     public void SetParentRenderObject(RenderObject parent) => m_pParentRenderObject = parent;

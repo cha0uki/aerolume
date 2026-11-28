@@ -37,6 +37,9 @@ sealed class GpuMesh
     public nuint IndexCount;
     public MeshData Source = null!;
     public IMTLTexture? Texture;      // imported models: their own base-colour texture
+    public IMTLTexture? OriginalTexture;   // imported texture before live displays were composited into it
+    public string? ImageName;              // imported models: file name of the base-colour image
+    public float SelfLit;                  // > 0: texels with alpha glow (cockpit displays)
 
     public static unsafe GpuMesh Upload(IMTLDevice device, MeshData mesh)
     {

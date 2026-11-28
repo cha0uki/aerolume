@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aerolume.Core.Avionics;
 
 namespace Aerolume.Core.Meshes;
 
@@ -9,6 +10,7 @@ public sealed class AircraftModel
     public MeshData Airframe = null!;   // wings, tail, nacelles (vertex coloured; wings flex in the vertex shader)
     public MeshData Gear = null!;
     public MeshData Cockpit = null!;    // interior, only drawn from the cockpit camera
+    public List<MeshData> CockpitScreens = new();   // textured quads showing the live displays
     public Image Livery = null!;
     public float WingRootX = 2.0f, WingTipX = 17.2f;
 }
@@ -35,6 +37,7 @@ public static class AircraftMeshBuilder
         Airframe = BuildAirframe(),
         Gear = BuildGear(),
         Cockpit = BuildCockpit(),
+        CockpitScreens = BuildCockpitScreens(),
         Livery = BuildLivery(),
     };
 
@@ -298,5 +301,25 @@ public static class AircraftMeshBuilder
         m.Box(new Vector3(0, 1.85f, -16.3f + dz), new Vector3(3.8f, 0.1f, 1.8f), frame);
         foreach (float x in new[] { -1.9f, 1.9f }) m.Box(new Vector3(x, 0.8f, -16.4f + dz), new Vector3(0.1f, 2.4f, 2.2f), frame);
         return m;
+    }
+
+    /// <summary>Live display faces on the placeholder panel: captain PFD, standby, upper EICAS, first officer PFD.</summary>
+    public static List<MeshData> BuildCockpitScreens(float dz = 0)
+    {
+        var list = new List<MeshData>();
+        (float x, DisplayId id)[] layout = { (-1.35f, DisplayId.Pfd), (-0.55f, DisplayId.Isfd), (0.55f, DisplayId.Eicas), (1.35f, DisplayId.Pfd) };
+        foreach (var (x, id) in layout)
+        {
+            var m = new MeshData("screen-" + id) { Display = (int)id, Specular = 0.6f, Shininess = 90 };
+            float h = id == DisplayId.Isfd ? 0.21f : 0.27f, y = -0.25f, z = -16.8f + dz + 0.012f;
+            var n = Vector3.UnitZ;
+            uint a = m.Add(new Vector3(x - h, y + h, z), n, new Vector2(0, 0), Vector4.One);
+            uint b = m.Add(new Vector3(x + h, y + h, z), n, new Vector2(1, 0), Vector4.One);
+            uint c = m.Add(new Vector3(x + h, y - h, z), n, new Vector2(1, 1), Vector4.One);
+            uint d = m.Add(new Vector3(x - h, y - h, z), n, new Vector2(0, 1), Vector4.One);
+            m.Quad(a, b, c, d);
+            list.Add(m);
+        }
+        return list;
     }
 }

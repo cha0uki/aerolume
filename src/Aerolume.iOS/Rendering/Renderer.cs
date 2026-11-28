@@ -38,9 +38,28 @@ sealed class Renderer : MTKViewDelegate
     float wingFlex;
 
     GpuModel? importedCockpit;
+    readonly DisplayRenderer displays;
+    readonly List<GpuMesh> screens = new();
+    float selfLitGain = 1;
     public IMTLDevice Device => device;
     public IMTLCommandQueue Queue => queue;
-    public void SetCockpit(GpuModel? model) => importedCockpit = model;
+    public void SetCockpit(GpuModel? model)
+    {
+        importedCockpit = model;
+        displays.ClearLive();
+        if (model == null) return;
+        // Composite the live displays into the cockpit textures that have known display areas.
+        var live = new Dictionary<IMTLTexture, IMTLTexture?>();
+        foreach (var m in model.Meshes)
+        {
+            m.OriginalTexture ??= m.Texture;
+            m.Texture = m.OriginalTexture; m.SelfLit = 0;
+            if (m.OriginalTexture == null || string.IsNullOrEmpty(m.ImageName)) continue;
+            if (!live.TryGetValue(m.OriginalTexture, out var tex))
+                live[m.OriginalTexture] = tex = displays.MakeLive(queue, m.OriginalTexture, m.ImageName);
+            if (tex != null) { m.Texture = tex; m.SelfLit = 1; }
+        }
+    }
     public GpuModel? Cockpit => importedCockpit;
 
     public Action<float>? AfterUpdate;   // called on the main thread each frame with dt
@@ -139,6 +158,14 @@ sealed class Renderer : MTKViewDelegate
         airframe = GpuMesh.Upload(device, plane.Airframe);
         gear = GpuMesh.Upload(device, plane.Gear);
         cockpit = GpuMesh.Upload(device, plane.Cockpit);
+        displays = new DisplayRenderer(device, library);
+        foreach (var s in plane.CockpitScreens)
+        {
+            var g = GpuMesh.Upload(device, s);
+            g.Texture = displays.Screens[s.Display];
+            g.SelfLit = 1;
+            screens.Add(g);
+        }
 
         var lamps = sim.AirportLamps.Where(l => l.Kind != LampKind.PapiWhite).Select(ToInstance).ToArray();
         staticLampCount = (nuint)lamps.Length;
@@ -223,6 +250,8 @@ sealed class Renderer : MTKViewDelegate
         bool showGear = gearPosition > 0.05f;
 
         var cb = queue.CommandBuffer()!;
+        selfLitGain = 0.9f / MathF.Max(light.Exposure, 0.05f);
+        if (interior) displays.Encode(cb, sim, dt, builtInScreens: importedCockpit == null);
 
         // ---------------- shadow pass (aircraft only, daytime/dusk)
         bool shadows = light.SunDir.Y > 0.03f && light.Night < 0.9f;
@@ -277,7 +306,11 @@ sealed class Renderer : MTKViewDelegate
                                * Matrix4x4.CreateTranslation(a.CockpitEye) * aircraftM;
                 foreach (var m in importedCockpit.Meshes) DrawMesh(enc, m, cockpitM, false);
             }
-            else DrawMesh(enc, cockpit, aircraftM, false);
+            else
+            {
+                DrawMesh(enc, cockpit, aircraftM, false);
+                foreach (var s in screens) DrawMesh(enc, s, aircraftM, false);
+            }
         }
 
         // cloud layer (premultiplied alpha, depth-tested against terrain and aircraft)
@@ -315,7 +348,7 @@ sealed class Renderer : MTKViewDelegate
         {
             Model = model,
             Tint = Vector4.One,
-            Emissive = new Vector4(src.Emissive, 0),
+            Emissive = new Vector4(src.Emissive, mesh.SelfLit * selfLitGain),
             Material = new Vector4(src.Specular, Math.Clamp(MathF.Log2(MathF.Max(src.Shininess, 1)) / 7f, 0, 0.95f), src.Texture == TextureId.None && mesh.Texture == null ? 0 : 1, receiveShadow ? 1 : 0),
             Extra = new Vector4(flex, plane.WingRootX, plane.WingTipX, src.Name == "terrain" ? 1 : 0),
         };

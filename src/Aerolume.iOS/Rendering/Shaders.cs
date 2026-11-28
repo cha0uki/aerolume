@@ -31,7 +31,7 @@ struct Frame {
 struct Object {
     float4x4 model;
     float4 tint;
-    float4 emissive;
+    float4 emissive;      // w = self-lit texture strength (cockpit displays)
     float4 material;      // x specular, y gloss (0..1), z use texture, w receive shadow
     float4 extra;         // x wing flex (m at tip), y wing root |x|, z wing tip |x|, w surface kind (1 = terrain)
 };
@@ -234,6 +234,8 @@ fragment float4 fs_lit(VOut in [[stage_in]],
     }
 
     color += o.emissive.rgb;
+    // Self-lit display texels (alpha marks the live display area)
+    if (o.emissive.w > 0.0) { float4 t = tex.sample(s, in.uv); color += t.rgb * t.a * o.emissive.w; }
     color = applyFog(color, in.world, f);
     color = grade(aces(color * f.params.y));
     return float4(color, 1.0);
@@ -337,6 +339,38 @@ fragment float4 fs_glow(GlowOut in [[stage_in]]) {
     float core = pow(saturate(1.0 - r), 2.2);
     float hot = smoothstep(0.35, 0.0, r);
     return float4(in.color * (core * 0.9 + hot * 0.8), 1.0);
+}
+
+// ---------------------------------------------------------------- cockpit displays (gauge canvases)
+
+struct DisplayVertex { packed_float2 pos; packed_float4 color; };
+struct DisplayOut { float4 position [[position]]; float4 color; };
+
+vertex DisplayOut vs_display(uint vid [[vertex_id]],
+                             const device DisplayVertex* v [[buffer(0)]],
+                             constant float2& size [[buffer(1)]]) {
+    DisplayOut o;
+    float2 p = float2(v[vid].pos) / size * 2.0 - 1.0;   // gauge mm (y up) -> NDC
+    o.position = float4(p, 0.0, 1.0);
+    o.color = float4(v[vid].color);
+    return o;
+}
+
+fragment float4 fs_display(DisplayOut in [[stage_in]]) {
+    // gauge colours are sRGB values; the target is an sRGB texture, so write linear
+    return float4(pow(in.color.rgb, float3(2.2)), in.color.a);
+}
+
+struct BlitOut { float4 position [[position]]; float2 uv; };
+
+vertex BlitOut vs_blit(uint vid [[vertex_id]]) {
+    float2 uv = float2((vid << 1) & 2, vid & 2);
+    BlitOut o; o.position = float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0); o.uv = uv; return o;
+}
+
+// copies a cockpit texture with alpha 0 (not self-lit) as the base the live displays are drawn over
+fragment float4 fs_blit_base(BlitOut in [[stage_in]], texture2d<float> tex [[texture(0)]], sampler s [[sampler(0)]]) {
+    return float4(tex.sample(s, in.uv).rgb, 0.0);
 }
 """;
 }

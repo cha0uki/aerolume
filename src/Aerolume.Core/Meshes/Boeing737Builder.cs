@@ -29,6 +29,7 @@ public static class Boeing737Builder
         Airframe = Airframe(),
         Gear = Gear(),
         Cockpit = AircraftMeshBuilder.BuildCockpit(0.3f),
+        CockpitScreens = AircraftMeshBuilder.BuildCockpitScreens(0.3f),
         Livery = Livery(),
         WingRootX = 1.9f, WingTipX = 17.2f,
     };

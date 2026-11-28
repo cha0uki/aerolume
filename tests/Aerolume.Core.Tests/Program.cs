@@ -154,6 +154,12 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
         File.WriteAllBytes(Path.Combine(outDir, name + ".png"), Aerolume.Core.Avionics.CanvasRaster.EncodePng(rgba, 800, h));
     }
     Check(Aerolume.Core.Avionics.OpenGC.CMath.sprintf("%05.1f|%-4d|%3i|%s", 3.14159f, 7, 42, "ok") == "003.1|7   | 42|ok", "sprintf subset");
+    var screensMeshes = Aerolume.Core.Meshes.AircraftMeshBuilder.BuildCockpitScreens(0.3f);
+    Check(screensMeshes.Count == 4 && screensMeshes.All(m => m.Display >= 0 && m.Indices.Count == 6), "cockpit has 4 live screen faces");
+    var fit = Aerolume.Core.Avionics.CockpitDisplayLayout.Fit(402, 447, 284, 532, 1);
+    Check(MathF.Abs(fit.w - 284) < 0.01f && MathF.Abs(fit.h - 284) < 0.01f && MathF.Abs(fit.y - 571) < 0.01f, "display aspect fit");
+    Check(Aerolume.Core.Avionics.CockpitDisplayLayout.For("screens.jpg").Count == 1, "imported cockpit display layout");
+    Check(Aerolume.Core.Avionics.OpenGC.StrokeFont.Width("10", 4) > Aerolume.Core.Avionics.OpenGC.StrokeFont.Width("1.", 4), "proportional font advances");
 }
 
 Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED");

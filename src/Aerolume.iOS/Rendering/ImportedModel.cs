@@ -87,6 +87,7 @@ sealed class GpuModel
                     textures[m.ExternalImage] = tex;
                 }
                 g.Texture = tex;
+                if (m.ExternalImage < scene.ImageNames.Count) g.ImageName = scene.ImageNames[m.ExternalImage];
             }
             model.Meshes.Add(g);
         }

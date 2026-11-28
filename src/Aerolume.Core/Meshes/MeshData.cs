@@ -31,6 +31,7 @@ public sealed class MeshData
     public int ExternalImage = -1;            // imported models: index into the scene's image list
     public bool Transparent;                  // imported glass / blended materials (not drawn yet)
     public string Name = "";
+    public int Display = -1;                  // live cockpit display shown on this mesh (DisplayId), or -1
 
     public MeshData(string name = "") => Name = name;
 

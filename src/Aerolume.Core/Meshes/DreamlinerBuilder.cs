@@ -29,6 +29,7 @@ public static class DreamlinerBuilder
         Airframe = Airframe(),
         Gear = Gear(),
         Cockpit = AircraftMeshBuilder.BuildCockpit(-7.2f),
+        CockpitScreens = AircraftMeshBuilder.BuildCockpitScreens(-7.2f),
         Livery = Livery(),
         WingRootX = 2.8f, WingTipX = 30.05f,
     };

@@ -9,6 +9,7 @@ public sealed class GltfScene
 {
     public readonly List<MeshData> Meshes = new();
     public readonly List<byte[]> Images = new();          // raw JPEG/PNG bytes
+    public readonly List<string> ImageNames = new();      // file name (or "") for each image
     public Vector3 BoundsMin = new(float.MaxValue), BoundsMax = new(float.MinValue);
     public int TriangleCount;
 }
@@ -57,6 +58,8 @@ public static class GltfLoader
         if (root.TryGetProperty("images", out var imgs))
             foreach (var im in imgs.EnumerateArray())
             {
+                scene.ImageNames.Add(im.TryGetProperty("uri", out var un) && !un.GetString()!.StartsWith("data:") ? Path.GetFileName(Uri.UnescapeDataString(un.GetString()!))
+                                     : im.TryGetProperty("name", out var nm) ? nm.GetString() ?? "" : "");
                 if (im.TryGetProperty("uri", out var u)) scene.Images.Add(ReadUri(u.GetString()!, dir));
                 else if (im.TryGetProperty("bufferView", out var bv)) scene.Images.Add(Slice(buffers, views[bv.GetInt32()], 0, -1));
                 else scene.Images.Add(Array.Empty<byte>());
