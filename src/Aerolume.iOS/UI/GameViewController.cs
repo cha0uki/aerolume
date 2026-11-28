@@ -355,9 +355,12 @@ sealed class GameViewController : UIViewController
 
     void LoadSavedCockpit()
     {
-        var path = ImportedContent.ExistingCockpit;
+        string? dropped = null;
+        try { dropped = ImportedContent.ImportDroppedCockpit(); }
+        catch (Exception e) { ShowToast("Cockpit import failed: " + e.Message); }
+        var path = dropped ?? ImportedContent.ExistingCockpit;
         if (path == null) return;
-        LoadCockpitAsync(path, announce: false);
+        LoadCockpitAsync(path, announce: dropped != null);
     }
 
     void LoadCockpitAsync(string path, bool announce)

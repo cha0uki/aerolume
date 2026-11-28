@@ -20,11 +20,31 @@ static class ImportedContent
     public static string? ImportCockpit(NSUrl picked)
     {
         bool scoped = picked.StartAccessingSecurityScopedResource();
-        try
+        try { return ImportCockpit(picked.Path!); }
+        finally { if (scoped) picked.StopAccessingSecurityScopedResource(); }
+    }
+
+    /// <summary>
+    /// A .zip / .glb dropped into the app's folder (Files app → On My iPhone → Aerolume) is imported on launch,
+    /// then renamed to *.imported so it is not imported again.
+    /// </summary>
+    public static string? ImportDroppedCockpit()
+    {
+        string docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+        var dropped = Directory.GetFiles(docs)
+            .Where(f => f.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+        if (dropped == null) return null;
+        var model = ImportCockpit(dropped);
+        if (model != null) File.Move(dropped, dropped + ".imported", true);
+        return model;
+    }
+
+    static string? ImportCockpit(string src)
+    {
         {
             if (Directory.Exists(CockpitDir)) Directory.Delete(CockpitDir, true);
             Directory.CreateDirectory(CockpitDir);
-            string src = picked.Path!;
             string ext = Path.GetExtension(src).ToLowerInvariant();
             if (ext == ".zip")
             {
@@ -45,7 +65,6 @@ static class ImportedContent
                 File.Copy(src, Path.Combine(CockpitDir, Path.GetFileName(src)), true);
             return FindModel(CockpitDir);
         }
-        finally { if (scoped) picked.StopAccessingSecurityScopedResource(); }
     }
 
     static void CopyDir(string from, string to)

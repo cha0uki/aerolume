@@ -34,6 +34,10 @@
 	<true/>
 	<key>UILaunchScreen</key>
 	<dict/>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>NSMotionUsageDescription</key>
 	<string>Aerolume uses the motion sensors so you can fly by tilting your device.</string>
 	<key>UIApplicationSceneManifest</key>
