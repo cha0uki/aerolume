@@ -276,6 +276,12 @@ public sealed class DisplaySet
         Pfd.RenderInto(PfdCanvas);
         Eicas.RenderInto(EicasCanvas);
         Isfd.RenderInto(IsfdCanvas);
+        if (sim.Efis.NdMode == 3 && sim.Fms.ActiveWaypoint is { } cw && Nd is B737NAV nav)
+        {
+            // PLAN mode is centred on the active waypoint: set it before any layer draws
+            var (la, lo) = cw.LatLon;
+            nav.SetMapCtrLat((float)la); nav.SetMapCtrLon((float)lo);
+        }
         Nd.RenderInto(NdCanvas);
         var ap = sim.Autopilot;
         Text(DisplayId.McpCrsL, 62, 25, $"{Deg(ap.CourseLDeg):000}");
