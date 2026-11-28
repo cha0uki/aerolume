@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0-ios</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>true</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+    <AssemblyName>Aerolume</AssemblyName>
+    <RootNamespace>Aerolume.iOS</RootNamespace>
+    <ApplicationId>app.aerolume.sim</ApplicationId>
+    <ApplicationTitle>Aerolume</ApplicationTitle>
+    <ApplicationDisplayVersion>0.2.0</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
+    <!-- Mono AOT for device builds, like other .NET iOS games -->
+    <MtouchLink>SdkOnly</MtouchLink>
+    <NoWarn>$(NoWarn);CA1422;CA1416;CS0618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Aerolume.Core/Aerolume.Core.csproj" />
+  </ItemGroup>
+</Project>

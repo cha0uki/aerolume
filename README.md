@@ -1,31 +1,49 @@
 # Aerolume
 
-An original iOS flight simulator (SwiftUI + SceneKit), built from scratch.
+An original flight simulator for iOS, built from scratch in **C# on .NET for iOS** with its **own Metal renderer**.
 
-**Milestone 1:** an original twinjet (AL-220) at a procedural airport with runway 36/18. It includes:
-- **Flight model:** 6-degrees-of-freedom physics, fly-by-wire controls, spring-damper landing gear, and crash and landing detection.
-- **Controls:** tilt or touch stick.
-- **Cameras:** chase, cockpit, orbit and tower.
-- **Lighting:** landing lights that actually light the ground.
+## What's in it
 
-## Building without a Mac with Xcode
-Every push to `main` runs GitHub Actions on a macOS machine. It:
-1. runs the headless flight-model checks (`Tools/FlightTest`),
-2. generates the Xcode project from `project.yml` (XcodeGen),
-3. builds an **unsigned** `Aerolume-unsigned.ipa`.
+**Aircraft: the AL-220, an original twin-jet design**
+- Lofted fuselage, cambered swept wings with winglets, nacelles and landing gear.
+- A procedural livery with windows and doors.
 
-To install it: open the run on the Actions tab and download the `Aerolume-unsigned-ipa` artifact (a `.zip` containing the `.ipa`). Then install it with Sideloadly, which signs it with your Apple ID.
+**Flight model**
+- 6-degrees-of-freedom physics.
+- Two control laws: Direct (with light auto-trim) and Assisted (fly-by-wire attitude hold).
+- Spring-damper gear with tyre friction.
+- Touchdown rating and crash detection.
 
-## Local checks on any Mac (Command Line Tools only)
-```bash
-cd Tools/FlightTest && swiftc -O ../../Aerolume/Sim/*.swift main.swift -o flighttest && ./flighttest
-cd Tools/Snapshot && swiftc -O ../../Aerolume/Sim/*.swift ../../Aerolume/Scene/*.swift main.swift -o snapshot && ./snapshot /tmp
-```
+**World**
+- Procedural terrain with mountains, plus a town and forests.
+- Airport with runway 36/18 and geometric markings: piano keys, numbers, touchdown zone and aiming points.
+- Taxiways, apron, terminal, tower and hangars.
+- Full airport lighting: edge, threshold and end lights, approach lights, a working PAPI, taxiway lights and apron floods.
+
+**Renderer**
+- Procedural sky with sun and stars, plus distance and height fog.
+- A sun shadow map.
+- Up to 8 **real spot lights**: landing, taxi and apron floodlights actually light the ground and the aircraft.
+- Additive light glows and ACES tone mapping.
+- Day, dusk and night.
+
+**Controls**
+- Tilt (calibrated) or virtual joystick.
+- Info bar along the bottom.
+- Throttle and trim levers.
+- Gear, spoilers, flaps, brakes and parking brake.
+- Four cameras (chase, cockpit, orbit, tower) with drag and pinch.
 
 ## Layout
-- `Aerolume/Sim`: flight model, atmosphere, terrain (pure Swift + simd)
-- `Aerolume/Scene`: SceneKit world, aircraft model, cameras and render loop
-- `Aerolume/Input`: tilt steering (CoreMotion)
-- `Aerolume/UI`: SwiftUI app, HUD and controls
+- `src/Aerolume.Core`: platform-independent simulation, world layout, mesh and texture generation.
+- `src/Aerolume.iOS`: app, Metal renderer, UIKit HUD, tilt input.
+- `tests/Aerolume.Core.Tests`: headless physics and mesh checks.
 
-Coordinates: x = east, y = up, z = south; the body frame has −z as the nose.
+## Building (no local Xcode needed)
+Each push to `main` runs GitHub Actions:
+1. Core tests run on Linux.
+2. Shaders are compiled with Xcode's Metal compiler.
+3. An **unsigned IPA** is built: the `Aerolume-unsigned-ipa` artifact. Install it with Sideloadly.
+4. The app runs in an iPhone simulator, and the screenshots are uploaded as the `simulator-screenshots` artifact.
+
+Coordinates: x = east, y = up, z = south. The body frame has −z as the nose.

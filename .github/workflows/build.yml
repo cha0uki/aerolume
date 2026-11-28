@@ -1,45 +1,99 @@
-name: Build iOS app
+name: Build Aerolume
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-jobs:
-  test-physics:
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-      - name: Flight model checks
-        run: |
-          cd Tools/FlightTest
-          swiftc -O ../../Aerolume/Sim/*.swift main.swift -o flighttest
-          ./flighttest
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
-  build-ipa:
-    runs-on: macos-15
-    needs: test-physics
+jobs:
+  core-tests:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Generate Xcode project
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Flight model and mesh checks
+        run: dotnet run --project tests/Aerolume.Core.Tests -c Release
+
+  ios:
+    runs-on: macos-15
+    needs: core-tests
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - name: Select Xcode
         run: |
-          brew install xcodegen
-          xcodegen generate
-      - name: Build (unsigned, device)
+          ls /Applications | grep -i xcode || true
+          if [ -d /Applications/Xcode_16.4.app ]; then sudo xcode-select -s /Applications/Xcode_16.4.app; fi
+          xcodebuild -version
+
+      - name: Compile Metal shaders (syntax check)
         run: |
-          xcodebuild -project Aerolume.xcodeproj -scheme Aerolume -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            build | tail -n 40
-          test -d build/Build/Products/Release-iphoneos/Aerolume.app
-      - name: Package unsigned IPA
+          python3 tools/extract_msl.py src/Aerolume.iOS/Rendering/Shaders.cs > "$RUNNER_TEMP/shader.metal"
+          xcrun -sdk iphoneos metal -c "$RUNNER_TEMP/shader.metal" -o "$RUNNER_TEMP/shader.air"
+          echo "Shaders compiled OK"
+
+      - name: Install .NET iOS workload
+        run: dotnet workload install ios
+
+      - name: Build device app (Release, AOT, unsigned)
         run: |
-          mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/Aerolume.app Payload/
+          dotnet build src/Aerolume.iOS/Aerolume.iOS.csproj -c Release -f net9.0-ios -r ios-arm64 -p:EnableCodeSigning=false
+          APP=$(find src/Aerolume.iOS/bin/Release -type d -name "Aerolume.app" | grep ios-arm64 | head -1)
+          echo "App bundle: $APP"
+          test -n "$APP"
+          mkdir -p Payload && cp -R "$APP" Payload/
           zip -qry Aerolume-unsigned.ipa Payload
           ls -l Aerolume-unsigned.ipa
+
       - uses: actions/upload-artifact@v4
         with:
           name: Aerolume-unsigned-ipa
           path: Aerolume-unsigned.ipa
           retention-days: 30
+
+      - name: Build simulator app
+        run: dotnet build src/Aerolume.iOS/Aerolume.iOS.csproj -c Debug -f net9.0-ios -r iossimulator-arm64
+
+      - name: Screenshots in the iPhone simulator
+        run: |
+          APP=$(find src/Aerolume.iOS/bin/Debug -type d -name "Aerolume.app" | grep iossimulator | head -1)
+          DEV=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in sorted(d.items(), reverse=True) if 'iOS' in k for x in v if x['name'].startswith('iPhone 16 Pro')))")
+          echo "Simulator: $DEV  App: $APP"
+          xcrun simctl boot "$DEV" || true
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          mkdir -p shots
+          shoot() {
+            name=$1; shift
+            xcrun simctl launch --terminate-running-process "$DEV" app.aerolume.sim "$@"
+            sleep 16
+            xcrun simctl io "$DEV" screenshot "shots/$name.png"
+          }
+          shoot 1-runway-chase      -scenario runway   -camera chase
+          shoot 2-runway-orbit      -scenario runway   -camera orbit -yaw 2.3 -pitch 0.16 -dist 58
+          shoot 3-cockpit           -scenario runway   -camera cockpit
+          shoot 4-final-chase       -scenario approach -camera chase -miles 2.5
+          shoot 5-final-orbit       -scenario approach -camera orbit -miles 3 -yaw -0.9 -pitch 0.08 -dist 45
+          shoot 6-dusk-orbit        -scenario runway   -camera orbit -time dusk -yaw 2.8 -pitch 0.12 -dist 70
+          shoot 7-night-runway      -scenario runway   -camera chase -time night
+          shoot 8-night-final       -scenario approach -camera chase -time night -miles 1.2
+          shoot 9-joystick-hud      -scenario runway   -camera chase -joystick 1
+          xcrun simctl spawn "$DEV" log show --last 5m --style compact --predicate 'process == "Aerolume"' > shots/app-log.txt 2>&1 || true
+          ls -l shots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulator-screenshots
+          path: shots/
+          retention-days: 14
