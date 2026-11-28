@@ -291,7 +291,7 @@ public sealed class FlightModel
                 var hz = new Vector3(vp.X, 0, vp.Z);
                 float hl = hz.Length();
                 if (hl > 0.01f) f -= hz / hl * (0.6f * normal);
-                if (normal > c.Mass * Units.G * 1.5f) Crash("Structural impact");
+                if (normal > c.Mass * Units.G * 3.0f || vp.Y < -3.0f) Crash("Structural impact");
             }
             f0 += f;
             t0 += Orientation.ToBody(Vector3.Cross(r, f));

@@ -104,7 +104,7 @@ public sealed class AircraftDefinition
             },
             StructurePoints = new Vector3[]
             {
-                new(0, -2.0f, -18.3f), new(0, 0.3f, 20.4f), new(-4.9f, -2.95f, -6f), new(4.9f, -2.95f, -6f),
+                new(0, -2.0f, -18.3f), new(0, 0.55f, 20.4f), new(-4.9f, -2.95f, -6f), new(4.9f, -2.95f, -6f),
                 new(-17.9f, 1.2f, 7.5f), new(17.9f, 1.2f, 7.5f),
             },
             MaxSteerAngle = 1.2f,
