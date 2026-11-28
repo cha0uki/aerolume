@@ -220,14 +220,14 @@ public class B737EICASHydP : GaugeComponent
 
       m_pFontManager.SetSize(m_Font, 4, 4);
       // unit markers
-      for(int i = (int)( (int)( 0)); i < 5; i++)
+      for(int i_l = (int)( 0); i_l < 5; i_l++)
 	{
-	  if (i <= 2 || i == 4)
+	  if (i_l <= 2 || i_l == 4)
 	    glColor3ub(COLOR_RED);
 	  else
 	    glColor3ub(COLOR_WHITE);
 	  glBegin(GL_LINE_STRIP);
-	  radians = degreeV[i] * atan2(0.0f, -1.0f) / 180;
+	  radians = degreeV[i_l] * atan2(0.0f, -1.0f) / 180;
 	  xcircle = (R) * sin(radians);
 	  ycircle = (R) * cos(radians);
 	  glVertex2f(xcircle, ycircle);
@@ -239,7 +239,7 @@ public class B737EICASHydP : GaugeComponent
 	  glColor3ub(COLOR_WHITE);
 	  xcircle = (R-5) * sin(radians);
 	  ycircle = (R-5) * cos(radians);
-	  buf = sprintf( "%d", i);
+	  buf = sprintf( "%d", i_l);
 	  glTranslatef(-2, -2, 0);
 	  m_pFontManager.Print(xcircle , ycircle, buf, m_Font);			
 	  glTranslatef(2, 2, 0);

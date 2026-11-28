@@ -176,15 +176,15 @@ public class B737PFDHeadingIndicator : GaugeComponent
       glRotatef(-40*indicatorDegreesPerTrueDegrees,0,0,-1);
 
       // Now draw lines 5 virtual degrees apart around the perimeter of the circle
-      for(int i = (int)( (int)((int) nearestTen - 40)); i<= (int) nearestTen+40; i+=5)
+      for(int i_l = (int)((int) nearestTen - 40); i_l<= (int) nearestTen+40; i_l+=5)
 	{
 	  // The length of the tickmarks on the compass rose
 	  float tickLength = 0;
 
 	  // Make sure the display heading is between 0 and 360
-	  int displayHeading = (int)( (int)((i+720)%360));
+	  int displayHeading = (int)( (int)((i_l+720)%360));
 
-	  //printf("%i \n",displayHeading);
+	  //printf("%i_l \n",displayHeading);
 
 	  // If the heading is a multiple of ten, it gets a long tick
 	  if(displayHeading%10==0)

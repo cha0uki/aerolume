@@ -171,7 +171,7 @@ def convert_body(body, ptr_names, cls):
     b = re.sub(r'\\[ \t]*\n', '\n', b)
     # degree-sign fix-up loops over a char buffer
     b = re.sub(r'for\s*\(\s*long\s+uint\s+i\s*=\s*0\s*;\s*i\s*<\s*sizeof\s*\(\s*(\w+)\s*\)\s*;\s*i\+\+\s*\)\s*\{[^{}]*\}',
-               r'\1 = \1.Replace((char)61, (char)176).Replace((char)96, (char)176);', b)
+               r'\1 = \1.ToString().Replace((char)61, (char)176).Replace((char)96, (char)176);', b)
     b = re.sub(r'\blong\s+uint\b', 'int', b)
 
     def init_decl(m):
@@ -180,13 +180,43 @@ def convert_body(body, ptr_names, cls):
         return m.group(0)[:m.start(1) - m.start(0)] + ' '.join(f'{t} {n} = {zero};' for n in names)
     b = re.sub(r'(?m)^[ \t]*(float|int|bool|uint|long)\s+(\w+(?:\s*,\s*\w+)*)\s*;', init_decl, b)
     int_names = set(re.findall(r'\bint\s+(\w+)\s*=', b)) | set(re.findall(r'\bint\s+(\w+)\s*;', b))
-    b = re.sub(r'\bint\s+(\w+)\s*=\s*(?!\(int\)\(|link_dataref|new\b|\{|0;|-?\d+;)([^;]+);', r'int \1 = (int)(\2);', b)
+    other_names = set(re.findall(r'\b(?:float|bool|uint|long|var|string|CStr)\s+(\w+)\s*[=;,)]', b))
+    int_names -= other_names
+    int_names -= set(re.findall(r'for\s*\(\s*int\s+(\w+)', b))      # loop counters stay untouched
+    b = re.sub(r'(?<!for \()\bint\s+(\w+)\s*=\s*(?!\(int\)\(|link_dataref|new\b|\{|0;|-?\d+;)([^;]+);', r'int \1 = (int)(\2);', b)
     for n in sorted(int_names, key=len, reverse=True):
         b = re.sub(r'(?<![\w.])(' + re.escape(n) + r')\s*=\s*(?![=(])(?!\(int\)\(|-?\d+;)([^;]+);', r'\1 = (int)(\2);', b)
 
     # restore strings
     b = re.sub(r'@@S(\d+)@@', lambda m: strings[int(m.group(1))], b)
     return b
+
+
+def fix_scopes(b):
+    # C++ allows an inner for-loop to redeclare a name used outside it; C# does not.
+    outer = set(re.findall(r'(?<!for \()\b(?:float|int|bool)\s+(\w+)\s*=', b))
+    out, i = [], 0
+    for m in re.finditer(r'for\s*\(\s*int\s+(\w+)\s*=', b):
+        name = m.group(1)
+        if name not in outer or m.start() < i:
+            continue
+        brace = b.find('{', m.end())
+        semi_close = b.find(')', m.end())
+        close = find_matching(b, brace) if brace != -1 else -1
+        if close == -1:
+            continue
+        seg = re.sub(r'\b' + re.escape(name) + r'\b', name + '_l', b[m.start():close + 1])
+        out.append(b[i:m.start()]); out.append(seg); i = close + 1
+    out.append(b[i:])
+    b = ''.join(out)
+    seen = set()
+    def dedupe(m):
+        n = m.group(1)
+        if n in seen:
+            return f'{n} = new();'
+        seen.add(n)
+        return m.group(0)
+    return re.sub(r'\bCircleEvaluator\s+(\w+)\s*=\s*new\(\);', dedupe, b)
 
 
 def hoist_statics(body):
@@ -227,7 +257,7 @@ def convert_file(cpp_path, h_path, out_dir):
         if name.startswith('~'):
             continue
         body, hoisted = hoist_statics(body)
-        body = convert_body(body, ptr_names, cls)
+        body = fix_scopes(convert_body(body, ptr_names, cls))
         extra_fields += [convert_body(h, ptr_names, cls) for h in hoisted]
         cargs = convert_body(args, ptr_names, cls).replace('const ', '')
         cargs = re.sub(r'\bchar\s*\*\s*(\w+)', r'string \1', cargs)

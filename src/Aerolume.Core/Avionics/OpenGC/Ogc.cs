@@ -129,6 +129,14 @@ public static class CMath
     public static float ceil(float x) => MathF.Ceiling(x);
     public static float round(float x) => MathF.Round(x, MidpointRounding.AwayFromZero);
     public static float roundf(float x) => round(x);
+    public static int lroundf(float x) => (int)round(x);
+    public static float fmin(float a, float b) => MathF.Min(a, b);
+    public static float fmax(float a, float b) => MathF.Max(a, b);
+    public static float fminf(float a, float b) => MathF.Min(a, b);
+    public static float fmaxf(float a, float b) => MathF.Max(a, b);
+    public static float remainder(float x, float y) => MathF.IEEERemainder(x, y);
+    public static float truncf(float x) => MathF.Truncate(x);
+    public static float trunc(float x) => MathF.Truncate(x);
     public static float exp(float x) => MathF.Exp(x);
     public static float log(float x) => MathF.Log(x);
     public static float log10(float x) => MathF.Log10(x);

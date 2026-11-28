@@ -140,7 +140,7 @@ public class B737EICASFuelQ : GaugeComponent
       glColor3ub(COLOR_WHITE);
       float percentagev = 0; float degreev = 0;
       float xs = 0;
-      for(int i = (int)( (int)( 0)); i < 11; i++)
+      for(int i_l = (int)( 0); i_l < 11; i_l++)
 	{
 	  percentagev = (xs+negativeoffset) / (max-min) ;
 	  degreev =  minDegrees+ ((maxDegreesUse360- minDegrees)*percentagev);

@@ -146,12 +146,12 @@ public class B737PFDAltitudeTape : GaugeComponent
       glColor3ub(COLOR_WHITE);
       glLineWidth(lineWidth);
 
-      float i = (int)( 0); // counter
+      float i = 0; // counter
       int tickAlt = (int)( (int)( 0)); // speed represented by tick mark
       int charAlt = (int)( (int)( 0)); // speed for computing text digits
 
       // Draw ticks up from the center
-      for (i = (int)( 0); i <= ((m_PhysicalSize.y/2) / tickSpacing) + 1; i += 1.0f)
+      for (i = 0; i <= ((m_PhysicalSize.y/2) / tickSpacing) + 1; i += 1.0f)
 	{
 	  tickAlt = (int)(nextHighestAlt + (int)(i*100.0f));
 	  tickLocation = (m_PhysicalSize.y/2) + i*tickSpacing + vertOffset;
@@ -248,7 +248,7 @@ public class B737PFDAltitudeTape : GaugeComponent
 	}
 
       // Draw ticks down from the center
-      for (i = (int)( 1); i <= ((m_PhysicalSize.y/2) / tickSpacing) + 1; i += 1.0f)
+      for (i = 1; i <= ((m_PhysicalSize.y/2) / tickSpacing) + 1; i += 1.0f)
 	{
 	  tickAlt = (int)(nextHighestAlt - (int)(i*100));
 	  tickLocation = (m_PhysicalSize.y/2) - ( (i-1) * tickSpacing) - (tickSpacing - vertOffset);
@@ -352,10 +352,10 @@ public class B737PFDAltitudeTape : GaugeComponent
 	glVertex2f(0.0f, rwyaltLocation);
 	glVertex2f(m_PhysicalSize.x, rwyaltLocation);
 	glEnd();
-	for (int i=-2;i<10;i++) {
+	for (int i_l=-2;i_l<10;i_l++) {
 	  glBegin(GL_LINE_LOOP);
-	  glVertex2f(i*m_PhysicalSize.x/10.0f, rwyaltLocation);
-	  glVertex2f((i+1)*m_PhysicalSize.x/10.0f, rwyaltLocation-tickSpacing*0.4f);
+	  glVertex2f(i_l*m_PhysicalSize.x/10.0f, rwyaltLocation);
+	  glVertex2f((i_l+1)*m_PhysicalSize.x/10.0f, rwyaltLocation-tickSpacing*0.4f);
 	  glEnd();
 	}
       }

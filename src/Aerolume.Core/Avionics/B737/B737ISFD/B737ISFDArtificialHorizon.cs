@@ -567,7 +567,7 @@ public class B737ISFDArtificialHorizon : GaugeComponent
       glEnd();
     	
       // Set up the circle
-      CircleEvaluator aCircle = new();
+      aCircle = new();
       aCircle.SetRadius(1.0f);
       aCircle.SetArcStartEnd(0,360);
       aCircle.SetDegreesPerPoint(30);
