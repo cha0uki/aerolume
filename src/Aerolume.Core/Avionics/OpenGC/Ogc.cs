@@ -639,6 +639,34 @@ public static class StrokeFont
 
 // ------------------------------------------------------------------ circles
 
+/// <summary>xpopengc's rounded-rectangle outline (centre, size, corner radius).</summary>
+public sealed class RREvaluator
+{
+    float xo, yo, radius = 1, dpp = 10, dx = 5, dy = 7.5f;
+    public void SetRadius(float r) => radius = r;
+    public void SetDegreesPerPoint(float d) => dpp = d;
+    public void SetOrigin(float x, float y) { xo = x; yo = y; }
+    public void SetSize(float x, float y) { dx = x / 2; dy = y / 2; }
+    public void Evaluate()
+    {
+        var c = new CircleEvaluator();
+        c.SetDegreesPerPoint(dpp); c.SetRadius(radius);
+        GL.glPushMatrix();
+        GL.glTranslatef(xo, yo, 0);
+        void Line(float x1, float y1, float x2, float y2) { GL.glBegin(GL.GL_LINES); GL.glVertex2f(x1, y1); GL.glVertex2f(x2, y2); GL.glEnd(); }
+        Line(-dx + radius, dy, dx - radius, dy);
+        Line(dx, dy - radius, dx, -dy + radius);
+        Line(-dx + radius, -dy, dx - radius, -dy);
+        Line(-dx, dy - radius, -dx, -dy + radius);
+        void Arc(float a0, float a1, float ox, float oy) { c.SetArcStartEnd(a0, a1); c.SetOrigin(ox, oy); GL.glBegin(GL.GL_LINE_STRIP); c.Evaluate(); GL.glEnd(); }
+        Arc(-90, 0, -dx + radius, dy - radius);
+        Arc(0, 90, dx - radius, dy - radius);
+        Arc(90, 180, dx - radius, -dy + radius);
+        Arc(180, 270, -dx + radius, -dy + radius);
+        GL.glPopMatrix();
+    }
+}
+
 public sealed class CircleEvaluator
 {
     float xo, yo, start, end, degPerPoint = 10, radius = 1, ratio = 0.5f;

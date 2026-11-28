@@ -65,7 +65,7 @@ public class B737LOWERDUSys : GaugeComponent
     float x = 0; float y = 0;
     float px = 0; float py = 0;
     float fontSize = 0;
-    RREvaluator RR;
+    RREvaluator RR = new();
     
     base.Render();
 

@@ -133,7 +133,7 @@ def convert_body(body, ptr_names, cls):
     # object pointers: Foo* x = new Foo(...)  /  Foo *x;
     b = re.sub(r'\b([A-Z]\w+)\s*\*\s*(\w+)\s*=\s*new\b', r'var \2 = new', b)
     b = re.sub(r'\bGLUquadric\s*\*\s*(\w+)\s*;', r'GLUquadric \1 = null!;', b)
-    b = re.sub(r'\bCircleEvaluator\s+(\w+)\s*;', r'CircleEvaluator \1 = new();', b)
+    b = re.sub(r'\b(CircleEvaluator|RREvaluator)\s+(\w+)\s*;', r'\1 \2 = new();', b)
     b = re.sub(r'\bGauge\s*::\s*', 'base.', b)
 
     # dereferences of known pointer names
