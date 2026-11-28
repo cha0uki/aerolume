@@ -23,6 +23,7 @@ struct Frame {
     float4 horizonColor;
     float4 zenithColor;
     float4 clouds;        // x base altitude, y coverage 0..1, z thickness, w wind offset
+    float4 cabin;         // xyz aircraft forward (world), w interior skylight gain
     float4 spotPos[8];    // w = range
     float4 spotDir[8];    // w = cos(outer)
     float4 spotColor[8];  // w = cos(inner)
@@ -182,6 +183,8 @@ fragment float4 fs_lit(VOut in [[stage_in]],
 
     float4 base = in.color;
     base.rgb *= base.rgb;                              // authored colours are roughly sRGB
+    float ao = in.color.a;                             // baked ambient occlusion (1 = open) for imported interiors
+    float aoI = 1.0 - 0.85 * (1.0 - ao), aoD = 1.0 - 0.25 * (1.0 - ao);
     float4 texel = o.material.z > 0.5 ? tex.sample(s, in.uv) : float4(1.0);
     if (o.material.z > 0.5) base.rgb *= texel.rgb;
     bool interior = o.extra.w > 1.5;                   // cockpit: not lit by exterior lights or sky reflections
@@ -210,15 +213,20 @@ fragment float4 fs_lit(VOut in [[stage_in]],
     float F = F_Schlick(vh, 0.04);
     float spec = D_GGX(nh, a) * V_Smith(nv, nl, a) * F * specW;
     float3 diffuse = base.rgb * (1.0 - F * specW) / M_PI_F;
-    float3 color = (diffuse * M_PI_F + spec) * sunRad * nl * sh;
+    float3 color = (diffuse * M_PI_F + spec) * sunRad * nl * sh * aoD;
 
     // Ambient: hemisphere + sky reflection (image-based-lighting stand-in)
     float3 amb = mix(f.groundAmbient.rgb, f.skyAmbient.rgb, N.y * 0.5 + 0.5);
-    color += base.rgb * amb;
+    if (interior) {
+        // enclosed flight deck: skylight arrives through the windshield (forward and up), warmer after bouncing
+        float w = max(0.25, 0.55 + 0.25 * N.y + 0.35 * dot(N, f.cabin.xyz));
+        amb = (f.skyAmbient.rgb * 0.7 + f.groundAmbient.rgb * 0.3) * float3(1.0, 0.95, 0.88) * w * f.cabin.w;
+    }
+    color += base.rgb * amb * aoI;
     float3 R = reflect(-V, N);
     float3 env = skyColor(R, f, false) * (1.0 - rough * 0.85);
     float Fe = F_Schlick(nv, 0.04);
-    color += env * Fe * specW * mix(1.0, 0.35, rough) * mix(1.0, 0.6, 1.0 - sh) * (interior ? 0.2 : 1.4);
+    color += env * Fe * specW * mix(1.0, 0.35, rough) * mix(1.0, 0.6, 1.0 - sh) * (interior ? 0.2 : 1.4) * aoI;
 
     // Local spot lights (landing/taxi lights, apron floods)
     int count = interior ? 0 : int(f.params.w);

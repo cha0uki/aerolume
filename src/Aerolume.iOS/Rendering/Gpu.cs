@@ -10,6 +10,7 @@ unsafe struct FrameUniforms
 {
     public Matrix4x4 ViewProj, InvViewProj, ShadowViewProj;
     public Vector4 CameraPos, CameraRight, CameraUp, SunDir, SunColor, SkyAmbient, GroundAmbient, FogColor, Params, HorizonColor, ZenithColor, Clouds;
+    public Vector4 Cabin;          // xyz aircraft forward (world), w = interior skylight gain
     public fixed float SpotPos[32];
     public fixed float SpotDir[32];
     public fixed float SpotColor[32];

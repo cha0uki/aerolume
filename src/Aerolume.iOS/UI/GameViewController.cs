@@ -422,7 +422,8 @@ sealed class GameViewController : UIViewController
         {
             try
             {
-                var model = GpuModel.Load(dev, q, path);
+                var eye = sim.Aircraft.CockpitModelEye;
+                var model = GpuModel.Load(dev, q, path, eye, msg => InvokeOnMainThread(() => ShowToast(msg)));
                 InvokeOnMainThread(() =>
                 {
                     renderer.SetCockpit(model);

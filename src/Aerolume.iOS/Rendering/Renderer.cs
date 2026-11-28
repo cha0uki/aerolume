@@ -221,6 +221,13 @@ sealed class Renderer : MTKViewDelegate
         var lightView = Matrix4x4.CreateLookAt(aircraftPos + light.SunDir * 220, aircraftPos, shadowUp);
         float ext = sim.Aircraft.ShadowExtent;
         var shadowViewProj = lightView * Matrix4x4.CreateOrthographic(ext, ext, 1, 500);
+        if (interior)
+        {
+            // cockpit view: a tight shadow frustum around the flight deck (≈3 mm texels) so the glareshield,
+            // window frames and knobs cast proper shadows and sunlight comes in through the windows
+            var lv = Matrix4x4.CreateLookAt(eye + light.SunDir * 15, eye, shadowUp);
+            shadowViewProj = lv * Matrix4x4.CreateOrthographic(7, 7, 1, 30);
+        }
 
         var fu = new FrameUniforms
         {
@@ -234,6 +241,7 @@ sealed class Renderer : MTKViewDelegate
             FogColor = new Vector4(light.Horizon * 0.92f, light.FogDensity),
             HorizonColor = new Vector4(light.Horizon, 1), ZenithColor = new Vector4(light.Zenith, 1),
             Clouds = new Vector4(light.CloudBase, light.CloudCover, 300, (float)(sim.Clock * 0.0025 % 1000)),
+            Cabin = new Vector4(sim.Model.Orientation.Forward(), 2.2f),
         };
         var spots = sim.SpotLights(eye);
         int n = Math.Min(spots.Count, 8);
@@ -244,7 +252,8 @@ sealed class Renderer : MTKViewDelegate
             fu.SpotDir[i * 4] = s.Direction.X; fu.SpotDir[i * 4 + 1] = s.Direction.Y; fu.SpotDir[i * 4 + 2] = s.Direction.Z; fu.SpotDir[i * 4 + 3] = s.CosOuter;
             fu.SpotColor[i * 4] = s.Color.X; fu.SpotColor[i * 4 + 1] = s.Color.Y; fu.SpotColor[i * 4 + 2] = s.Color.Z; fu.SpotColor[i * 4 + 3] = s.CosInner;
         }
-        fu.Params = new Vector4((float)(sim.Clock % 1000), light.Exposure, light.Night, n);
+        float exposure = light.Exposure * (interior ? 1.9f : 1f);      // the eye adapts to the darker flight deck
+        fu.Params = new Vector4((float)(sim.Clock % 1000), exposure, light.Night, n);
 
         var aircraftM = sim.AircraftMatrix;
         var gearM = Matrix4x4.CreateTranslation(0, (1 - gearPosition) * sim.Aircraft.GearRetractLift, 0) * aircraftM;
@@ -255,7 +264,7 @@ sealed class Renderer : MTKViewDelegate
         bool showGear = gearPosition > 0.05f;
 
         var cb = queue.CommandBuffer()!;
-        selfLitGain = 0.9f / MathF.Max(light.Exposure, 0.05f);
+        selfLitGain = 0.9f / MathF.Max(exposure, 0.05f);
         if (interior) displays.Encode(cb, sim, dt, builtInScreens: importedCockpit == null);
 
         // ---------------- shadow pass (aircraft only, daytime/dusk)
@@ -273,9 +282,17 @@ sealed class Renderer : MTKViewDelegate
                 se.SetDepthStencilState(shadowDepth);
                 se.SetCullMode(MTLCullMode.None);
                 se.SetVertexBytes((IntPtr)(&fu), (nuint)sizeof(FrameUniforms), 1);
-                DrawMesh(se, fuselage, aircraftM, false);
-                DrawMesh(se, airframe, aircraftM, false, wingFlex);
-                if (showGear) DrawMesh(se, gear, gearM, false);
+                if (interior)
+                {
+                    if (importedCockpit != null) foreach (var m in importedCockpit.Meshes) DrawMesh(se, m, CockpitMatrix(aircraftM), false);
+                    else DrawMesh(se, cockpit, aircraftM, false);
+                }
+                else
+                {
+                    DrawMesh(se, fuselage, aircraftM, false);
+                    DrawMesh(se, airframe, aircraftM, false, wingFlex);
+                    if (showGear) DrawMesh(se, gear, gearM, false);
+                }
             }
             se.EndEncoding();
         }
@@ -306,15 +323,13 @@ sealed class Renderer : MTKViewDelegate
         {
             if (importedCockpit != null)
             {
-                var a = sim.Aircraft;
-                var cockpitM = Matrix4x4.CreateTranslation(-a.CockpitModelEye) * Matrix4x4.CreateScale(a.CockpitModelScale)
-                               * Matrix4x4.CreateTranslation(a.CockpitEye) * aircraftM;
+                var cockpitM = CockpitMatrix(aircraftM);
                 LastCockpitModel = cockpitM;
-                foreach (var m in importedCockpit.Meshes) DrawMesh(enc, m, cockpitM, false, interior: true);
+                foreach (var m in importedCockpit.Meshes) DrawMesh(enc, m, cockpitM, shadows, interior: true);
             }
             else
             {
-                DrawMesh(enc, cockpit, aircraftM, false, interior: true);
+                DrawMesh(enc, cockpit, aircraftM, shadows, interior: true);
                 foreach (var s in screens) DrawMesh(enc, s, aircraftM, false, interior: true);
             }
         }
@@ -345,6 +360,13 @@ sealed class Renderer : MTKViewDelegate
         enc.EndEncoding();
         cb.PresentDrawable(drawable);
         cb.Commit();
+    }
+
+    Matrix4x4 CockpitMatrix(Matrix4x4 aircraftM)
+    {
+        var a = sim.Aircraft;
+        return Matrix4x4.CreateTranslation(-a.CockpitModelEye) * Matrix4x4.CreateScale(a.CockpitModelScale)
+               * Matrix4x4.CreateTranslation(a.CockpitEye) * aircraftM;
     }
 
     unsafe void DrawMesh(IMTLRenderCommandEncoder enc, GpuMesh mesh, Matrix4x4 model, bool receiveShadow, float flex = 0, bool interior = false)

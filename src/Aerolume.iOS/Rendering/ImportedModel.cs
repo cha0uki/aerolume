@@ -91,9 +91,21 @@ sealed class GpuModel
     /// <summary>Ray picker over the meshes (model space) for clickable panel controls.</summary>
     public Aerolume.Core.Cockpit.Picker? Picker;
 
-    public static GpuModel Load(IMTLDevice device, IMTLCommandQueue queue, string path)
+    public static GpuModel Load(IMTLDevice device, IMTLCommandQueue queue, string path, System.Numerics.Vector3 eye, Action<string>? status = null)
     {
         var scene = GltfLoader.Load(path);
+        // Ambient occlusion: baked once per model, cached next to it.
+        var opaque = scene.Meshes.Where(m => !m.Transparent).ToList();
+        string cache = Path.Combine(Path.GetDirectoryName(path) ?? ".", "aerolume-ao.bin");
+        var ao = AmbientOcclusion.Load(cache, opaque);
+        if (ao == null)
+        {
+            status?.Invoke("Baking cockpit lighting (first load only)…");
+            ao = AmbientOcclusion.Bake(opaque, eye);
+            try { AmbientOcclusion.Save(cache, ao); } catch { }
+        }
+        AmbientOcclusion.Apply(opaque, ao);
+        AmbientOcclusion.LiftDarkMaterials(opaque);
         var model = new GpuModel { Triangles = scene.TriangleCount };
         var textures = new Dictionary<int, IMTLTexture?>();
         foreach (var m in scene.Meshes)

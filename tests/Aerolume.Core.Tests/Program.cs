@@ -321,5 +321,25 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     File.WriteAllBytes(Path.Combine(dir, "nd_plan.png"), Aerolume.Core.Avionics.CanvasRaster.EncodePng(nd, 800, ndh));
 }
 
+{
+    Console.WriteLine("=== Ambient occlusion bake");
+    // a floor and a wall meeting in an inside corner, seen from above-front
+    var floor = new MeshData("floor"); var wall = new MeshData("wall");
+    for (int i = 0; i <= 10; i++) for (int j = 0; j <= 10; j++)
+    {
+        floor.Add(new Vector3(i * 0.1f, 0, j * 0.1f), Vector3.UnitY, Vector2.Zero, Vector4.One);
+        wall.Add(new Vector3(i * 0.1f, j * 0.1f, 0), Vector3.UnitZ, Vector2.Zero, Vector4.One);
+    }
+    for (int i = 0; i < 10; i++) for (int j = 0; j < 10; j++)
+    {
+        uint q(int x, int y) => (uint)(x * 11 + y);
+        floor.Quad(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1));
+        wall.Quad(q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1));
+    }
+    var ao = AmbientOcclusion.Bake(new[] { floor, wall }, new Vector3(0.5f, 2, 2), resolution: 60, reachFraction: 0.2f);
+    float corner = ao[0][5 * 11 + 0], open = ao[0][5 * 11 + 10];
+    Check(corner < open - 0.15f, $"inside corner is occluded (corner {corner:F2} vs open floor {open:F2})");
+}
+
 Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED");
 return failures == 0 ? 0 : 1;
