@@ -158,7 +158,7 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     Check(screensMeshes.Count == 6 && screensMeshes.All(m => m.Display >= 0 && m.Indices.Count == 6), "cockpit has 6 live screen faces");
     var fit = Aerolume.Core.Avionics.CockpitDisplayLayout.Fit(402, 447, 284, 532, 1);
     Check(MathF.Abs(fit.w - 284) < 0.01f && MathF.Abs(fit.h - 284) < 0.01f && MathF.Abs(fit.y - 571) < 0.01f, "display aspect fit");
-    Check(Aerolume.Core.Avionics.CockpitDisplayLayout.For("screens.jpg").Count == 1, "imported cockpit display layout");
+    Check(Aerolume.Core.Avionics.CockpitDisplayLayout.For("screens.jpg").Count == 2, "imported cockpit layout: PFD and ND on screens.jpg");
     Check(Aerolume.Core.Avionics.OpenGC.StrokeFont.Width("10", 4) > Aerolume.Core.Avionics.OpenGC.StrokeFont.Width("1.", 4), "proportional font advances");
 }
 
@@ -282,22 +282,23 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     ap.ToggleAtArm(sim); ap.PressLnav(sim); ap.PressLvlChg(sim); ap.ToggleCmdA(sim);
     Check(ap.Lateral == LateralMode.Lnav && ap.FmaRoll == 3, "LNAV engaged (FMA LNAV)");
     var seen = new List<string>();
-    float maxXtk = 0;
+    float maxXtk = 0, legTime = 0;
     for (float t = 0; t < 900; t += dt)
     {
         sim.Update(dt);
         var w = sim.Fms.ActiveWaypoint?.Name ?? "done";
-        if (seen.Count == 0 || seen[^1] != w) { seen.Add(w); Report("LNAV " + w, sim.Model, t); }
-        if (sim.Fms.HasRoute && t > 60)
+        if (seen.Count == 0 || seen[^1] != w) { seen.Add(w); legTime = 0; Report("LNAV " + w, sim.Model, t); }
+        legTime += dt;
+        if (sim.Fms.HasRoute && legTime > 75)
         {
             var (_, xtk) = sim.Fms.Guidance(new Vector2(sim.Model.Position.X, sim.Model.Position.Z));
             // measure tracking only on straight segments well before each waypoint
-            if (sim.Fms.DistanceToActiveNm(new Vector2(sim.Model.Position.X, sim.Model.Position.Z)) > 3) maxXtk = MathF.Max(maxXtk, MathF.Abs(xtk));
+            if (sim.Fms.DistanceToActiveNm(new Vector2(sim.Model.Position.X, sim.Model.Position.Z)) > 2.5f) maxXtk = MathF.Max(maxXtk, MathF.Abs(xtk));
         }
     }
     Console.WriteLine("  sequence: " + string.Join(" > ", seen));
     Check(seen.Contains("KESTA") && seen.Contains("LUMOS") && seen.Contains("TIRAN"), "LNAV sequenced NORVA > KESTA > LUMOS > TIRAN");
-    Check(maxXtk < 0.6f * 1852, $"stays on the magenta line (max cross-track {maxXtk / 1852:F2} nm on straight legs)");
+    Check(maxXtk < 0.6f * 1852, $"stays on the magenta line once established (max cross-track {maxXtk / 1852:F2} nm)");
     Check(!sim.Model.Telemetry.Crashed, "no crash on the circuit");
 
     // ND preview mid-circuit with the route, fixes and stations

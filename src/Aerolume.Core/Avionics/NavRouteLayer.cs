@@ -71,14 +71,18 @@ public sealed class B737NAVRouteLayer : NavComponent
             var prev = new Vector2(se / 1852.0f / mapRange * map_size, -sn / 1852.0f / mapRange * map_size);
             glColor3ub(COLOR_VIOLET);
             glLineWidth(lineWidth * 1.4f);
+            float clipR = mapMode == 3 ? map_size * 1.25f : map_size;
             for (int i = act; i < legs.Count; i++)
             {
                 var p = Screen(legs[i]);
                 if (i > act) glColor3ub(COLOR_WHITE);           // legs beyond the active one: white (not yet active)
-                glBegin(GL_LINES);
-                glVertex2f(prev.X, prev.Y);
-                glVertex2f(p.X, p.Y);
-                glEnd();
+                if (ClipToCircle(prev, p, clipR, out var c0, out var c1))
+                {
+                    glBegin(GL_LINES);
+                    glVertex2f(c0.X, c0.Y);
+                    glVertex2f(c1.X, c1.Y);
+                    glEnd();
+                }
                 prev = p;
             }
             // waypoints still ahead
@@ -86,7 +90,7 @@ public sealed class B737NAVRouteLayer : NavComponent
             {
                 var w = legs[i];
                 var p = Screen(w);
-                if (p.Length() > map_size * 1.6f) continue;
+                if (p.Length() > (mapMode == 3 ? map_size * 1.25f : map_size)) continue;
                 glPushMatrix();
                 glTranslatef(p.X, p.Y, 0);
                 glRotatef(mapMode == 3 ? 0 : -(heading_map - mv), 0, 0, 1);
@@ -127,6 +131,28 @@ public sealed class B737NAVRouteLayer : NavComponent
         }
 
         // active waypoint, ETA and distance (upper right)
+        DrawActiveInfo(fms, hasRoute, fontSize, acLat, acLon);
+    }
+
+    /// <summary>Clips a segment to a circle at the origin (the map area); false if nothing is left.</summary>
+    static bool ClipToCircle(Vector2 a, Vector2 b, float r, out Vector2 c0, out Vector2 c1)
+    {
+        c0 = a; c1 = b;
+        bool ain = a.Length() <= r, bin = b.Length() <= r;
+        if (ain && bin) return true;
+        int n = calcLineCircleIntersect(a.X, a.Y, b.X, b.Y, r, out float x1, out float y1, out float x2, out float y2);
+        if (n == 0) return false;
+        var d = b - a; float len2 = d.LengthSquared();
+        float T(float x, float y) => len2 > 0 ? Vector2.Dot(new Vector2(x, y) - a, d) / len2 : 0;
+        float t1 = T(x1, y1), t2 = T(x2, y2);
+        float lo = MathF.Max(0, MathF.Min(t1, t2)), hi = MathF.Min(1, MathF.Max(t1, t2));
+        if (lo >= hi) return false;
+        c0 = a + d * lo; c1 = a + d * hi;
+        return true;
+    }
+
+    void DrawActiveInfo(Fms? fms, bool hasRoute, float fontSize, FltPtr acLat, FltPtr acLon)
+    {
         glColor3ub(COLOR_VIOLET);
         m_pFontManager.SetSize(m_Font, 0.9f * fontSize, 1.0f * fontSize);
         if (hasRoute)

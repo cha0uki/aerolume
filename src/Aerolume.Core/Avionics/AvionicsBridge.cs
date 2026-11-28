@@ -189,21 +189,24 @@ public sealed class AvionicsBridge
         SetF("sim/cockpit2/hydraulics/indicators/hydraulic_fluid_ratio_2", 0.98f);
     }
 
-    bool navLoaded;
+    string navLoadedFor = "?";
 
     /// <summary>Position, track, speeds, EFIS map selections and the navigation database for the ND.</summary>
     void PublishNavigation(SimSession sim)
     {
         var m = sim.Model; var t = m.Telemetry; var ef = sim.Efis; var ap = sim.Autopilot;
-        if (!navLoaded)
+        // fixes on the active route are drawn by the route layer, so the fix layer leaves them out
+        string routeKey = sim.Fms.RouteName + ":" + string.Join(",", sim.Fms.Legs.Select(l => l.Name));
+        if (navLoadedFor != routeKey)
         {
             var db = RenderObject.Nav;
             db.Clear();
-            foreach (var f in NavWorld.Fixes) if (!f.IsRunway) { var (la, lo) = f.LatLon; db.AddFix(f.Name, la, lo); }
+            var onRoute = sim.Fms.Legs.Select(l => l.Name).ToHashSet();
+            foreach (var f in NavWorld.Fixes) if (!f.IsRunway && !onRoute.Contains(f.Name)) { var (la, lo) = f.LatLon; db.AddFix(f.Name, la, lo); }
             foreach (var (id, pos, type, freq) in NavWorld.Navaids) { var (la, lo) = GeoRef.ToLatLon(pos.X, pos.Y); db.AddNavaid(id, la, lo, type, freq); }
             var (alat, alon) = GeoRef.ToLatLon(0, 0);
             db.AddAirport(NavWorld.AirportId, alat, alon);
-            navLoaded = true;
+            navLoadedFor = routeKey;
         }
         var (lat, lon) = GeoRef.ToLatLon(m.Position.X, m.Position.Z);
         SetF("sim/flightmodel/position/latitude", (float)lat);
