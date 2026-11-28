@@ -128,7 +128,7 @@ public static class PanelControls
         Knob("mcp.crsR", "COURSE", 959, 64, 24, (s, d) => { s.Autopilot.StepCourse(false, d); return $"COURSE R {s.Autopilot.CourseRDeg:000}"; });
         Add("mcp.fdL", "F/D", 88, 84, 116, 120, ControlKind.Switch, (s, _) => { s.Autopilot.FdCapt = Position(s, Find("mcp.fdL")) == 0; return $"F/D L {(s.Autopilot.FdCapt ? "ON" : "OFF")}"; }, new[] { "ON", "OFF" }, 0);
         Add("mcp.fdR", "F/D", 903, 78, 928, 114, ControlKind.Switch, (s, _) => { s.Autopilot.FdFo = Position(s, Find("mcp.fdR")) == 0; return $"F/D R {(s.Autopilot.FdFo ? "ON" : "OFF")}"; }, new[] { "ON", "OFF" }, 0);
-        Btn("mcp.atArm", "A/T ARM", 118, 50, 152, 86, (s, _) => { s.Autopilot.ToggleAtArm(s); return $"A/T {(s.Autopilot.AtArm ? "ARM" : "OFF")}"; });
+        Btn("mcp.atArm", "A/T ARM", 120, 20, 160, 68, (s, _) => { s.Autopilot.ToggleAtArm(s); return $"A/T {(s.Autopilot.AtArm ? "ARM" : "OFF")}"; });
         Btn("mcp.n1", "N1", 118, 87, 164, 120, (s, _) => { s.Autopilot.PressN1(); return s.Autopilot.Thrust == ThrustMode.N1 ? "A/T N1" : "N1 off"; });
         Btn("mcp.speed", "SPEED", 167, 87, 214, 120, (s, _) => { s.Autopilot.PressSpeed(); return s.Autopilot.Thrust == ThrustMode.Speed ? "A/T MCP SPD" : "SPEED off"; });
         Btn("mcp.co", "C/O", 197, 50, 227, 80, (s, _) => "C/O (IAS/Mach changeover: knots only for now)");

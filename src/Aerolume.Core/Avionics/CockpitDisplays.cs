@@ -36,7 +36,7 @@ public static class CockpitDisplayLayout
             Lt(DisplayId.LtN1, 122, 160), Lt(DisplayId.LtSpeed, 171, 210), Lt(DisplayId.LtLvlChg, 311, 350),
             Lt(DisplayId.LtHdgSel, 384, 423), Lt(DisplayId.LtAltHld, 557, 593), Lt(DisplayId.LtVs, 611, 651),
             Lt(DisplayId.LtCmdA, 798, 835, 19), Lt(DisplayId.LtCmdB, 853, 891, 19), Lt(DisplayId.LtCwsA, 798, 835, 58), Lt(DisplayId.LtCwsB, 853, 891, 58),
-            Px(DisplayId.LtAtArm, 126, 64, 140, 78, 1024, 128) with { Overlay = true },
+            Px(DisplayId.LtAtArm, 130, 22, 150, 26, 1024, 128) with { Overlay = true },
         },
         ["MainPanels.jpg"] = new[]
         {
@@ -46,7 +46,7 @@ public static class CockpitDisplayLayout
     };
 
     /// <summary>Light bar along the top of an MCP button.</summary>
-    static DisplayRegion Lt(DisplayId d, float x0, float x1, float y0 = 90) => Px(d, x0, y0, x1, y0 + 6, 1024, 128) with { Overlay = true };
+    static DisplayRegion Lt(DisplayId d, float x0, float x1, float y0 = 89) => Px(d, x0, y0, x1, y0 + 4, 1024, 128) with { Overlay = true };
 
     static DisplayRegion Px(DisplayId d, float x0, float y0, float x1, float y1, float w, float h) => new(d, x0 / w, y0 / h, x1 / w, y1 / h);
 

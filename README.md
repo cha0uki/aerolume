@@ -16,6 +16,20 @@ An original flight simulator for iOS, built from scratch in **C# on .NET for iOS
 - Spring-damper gear with tyre friction.
 - Touchdown rating and crash detection.
 
+**737 flight deck**
+- Live PFD, upper EICAS and standby instrument (ported from xpopengc), with FMA, flight director and EFIS baro and minimums.
+- Autopilot and autothrottle:
+  - CMD A and CMD B, plus CWS.
+  - Lateral: HDG SEL, with HDG HOLD as the default when engaging.
+  - Vertical: LVL CHG, V/S, ALT HOLD and ALT ACQ.
+  - Thrust: A/T ARM, SPEED and N1.
+- An imported flight deck becomes clickable. Its controls are located on the panel textures:
+  - **Tap:** press buttons and flip switches.
+  - **Turn knobs:** tap the left or right half, or drag.
+  - **Levers:** drag the thrust levers; tap the flap lever, speedbrake and gear lever.
+- **Fully working controls:** MCP, EFIS, gear, autobrake (RTO and 1–MAX), flaps, speedbrake, parking brake, stab trim and exterior lights.
+- **Other overhead switches:** they keep their position and say they're not simulated yet.
+
 **World**
 - Procedural terrain with mountains, plus a town and forests.
 - Airport with runway 36/18 and geometric markings: piano keys, numbers, touchdown zone and aiming points.
