@@ -68,6 +68,7 @@ public sealed class FlightModel
         Position = new Vector3(x, Terrain.SurfaceHeight(x, z) - Config.Gear[1].Position.Y - 0.06f, z);
         Velocity = Vector3.Zero; AngularVelocity = Vector3.Zero; EngineSpool = 0;
         Controls = ControlInputs.Parked;
+        Controls.FlapIndex = Config.TakeoffFlap;
         Telemetry = default; Telemetry.CrashReason = "";
         wasOnGround = true; airborneTime = 0; autoTrim = 0; pitchIntegral = 0; rollIntegral = 0;
         RefreshTelemetry();

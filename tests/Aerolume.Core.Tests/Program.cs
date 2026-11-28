@@ -31,7 +31,7 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     {
         var m = new FlightModel(def.Config) { Law = law };
         m.PlaceOnGround(0, 1400, 0);
-        m.Controls.ParkingBrake = false; m.Controls.FlapIndex = 1; m.Controls.Throttle = 1;
+        m.Controls.ParkingBrake = false; m.Controls.FlapIndex = def.Config.TakeoffFlap; m.Controls.Throttle = 1;
         float t = 0, liftoff = -1, dist = 0;
         while (t < 90)
         {

@@ -34,7 +34,7 @@ public sealed class AircraftDefinition
         var c = new AircraftConfig
         {
             Name = "787-8",
-            RotateKt = 150, ApproachKt = 142, ApproachThrottle = 0.40f,
+            RotateKt = 150, ApproachKt = 142, ApproachThrottle = 0.40f, TakeoffFlap = 2,
             EmptyMass = 120_000, FuelMass = 36_000, PayloadMass = 18_000,
             Inertia = new Vector3(1.85e7f, 2.9e7f, 1.25e7f),
             WingArea = 360, WingSpan = 60.1f, MeanChord = 7.0f,
@@ -82,7 +82,7 @@ public sealed class AircraftDefinition
         var c = new AircraftConfig
         {
             Name = "737-800",
-            RotateKt = 145, ApproachKt = 145, ApproachThrottle = 0.50f,
+            RotateKt = 145, ApproachKt = 145, ApproachThrottle = 0.50f, TakeoffFlap = 3,
             EmptyMass = 41_400, FuelMass = 11_000, PayloadMass = 14_500,
             Inertia = new Vector3(3.8e6f, 6.3e6f, 2.7e6f),
             WingArea = 124.6f, WingSpan = 35.8f, MeanChord = 3.96f,
