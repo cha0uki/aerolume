@@ -255,6 +255,19 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     Check(ds[Aerolume.Core.Avionics.DisplayId.McpHdg].Positions.Count > 20, "MCP heading window draws digits");
     Check(ds[Aerolume.Core.Avionics.DisplayId.LtVs].Positions.Count > 0, "V/S button light is on in V/S mode");
     Check(ds[Aerolume.Core.Avionics.DisplayId.LtCmdA].Positions.Count == 0, "CMD A light is off");
+    // previews of the MCP windows and lit buttons (composited into an offline cockpit render)
+    sim.Autopilot.PressHdgSel(); sim.Autopilot.ToggleAtArm(sim); sim.Autopilot.PressSpeed(); sim.Autopilot.HeadingDeg = 245; sim.Autopilot.VertSpeedFpm = -800;
+    ds.Update(sim, dt);
+    var dir = Environment.GetEnvironmentVariable("DISPLAY_PREVIEW_DIR") ?? "display-previews";
+    foreach (Aerolume.Core.Avionics.DisplayId id in Enum.GetValues<Aerolume.Core.Avionics.DisplayId>())
+    {
+        if (id < Aerolume.Core.Avionics.DisplayId.McpCrsL || id == Aerolume.Core.Avionics.DisplayId.Count) continue;
+        var cv = ds[id];
+        if (cv.Positions.Count == 0 || cv.Width <= 0) continue;
+        int w = (int)(cv.Width * 4);
+        var px = Aerolume.Core.Avionics.CanvasRaster.Rasterize(cv, w, out int h);
+        File.WriteAllBytes(Path.Combine(dir, $"mcp_{id}.png"), Aerolume.Core.Avionics.CanvasRaster.EncodePng(px, w, h));
+    }
 }
 
 Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED");
