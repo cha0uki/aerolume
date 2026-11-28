@@ -163,20 +163,20 @@ sealed class GameViewController : UIViewController
 
         nfloat top = (nfloat)Math.Max(safe.Top, 10) + 4;
         nfloat colBottom = bottom - barH - 10;
-        throttle.Frame = new CGRect(left, top + 40, 62, colBottom - top - 40);
-        nfloat bx = left + 70, bw = 76, bh = 50, gap = 8;
+        throttle.Frame = new CGRect(left, top + 70, 52, colBottom - top - 70);
+        nfloat bx = left + 60, bw = 70, bh = 44, gap = 7;
         var leftCol = new UIView[] { gearBtn, spoilerBtn, flapsBtn, brakeBtn, parkBtn };
         nfloat y = colBottom - leftCol.Length * (bh + gap) + gap;
         foreach (var v in leftCol) { v.Frame = new CGRect(bx, y, bw, v == flapsBtn ? bh : bh); y += bh + gap; }
-        trim.Frame = new CGRect(bx + bw + gap, colBottom - 190, 44, 190);
+        trim.Frame = new CGRect(bx + bw + gap, colBottom - 150, 38, 150);
 
         var rightCol = new UIView[] { menuBtn, camBtn, lightsBtn, apBtn, centreBtn };
         y = top;
-        foreach (var v in rightCol) { v.Frame = new CGRect(right - bw, y, bw, 44); y += 44 + gap; }
-        nfloat stickSize = 150;
-        stick.Frame = new CGRect(right - bw - gap - stickSize, colBottom - stickSize, stickSize, stickSize);
-
-        attitude.Frame = new CGRect(b.GetMidX() - 50, colBottom - 100, 100, 100);
+        foreach (var v in rightCol) { v.Frame = new CGRect(right - bw, y, bw, 40); y += 40 + gap; }
+        nfloat att = 84;
+        attitude.Frame = new CGRect(right - att, colBottom - att, att, att);
+        nfloat stickSize = 140;
+        stick.Frame = new CGRect(right - att - gap * 2 - stickSize, colBottom - stickSize, stickSize, stickSize);
         status.Frame = new CGRect(b.GetMidX() - 110, top, 220, 26);
         toast.Frame = new CGRect(b.GetMidX() - 170, top + 34, 340, 34);
         crashPanel.Frame = new CGRect(b.GetMidX() - 190, b.GetMidY() - 95, 380, 170);
@@ -208,7 +208,7 @@ sealed class GameViewController : UIViewController
         var t = sim.Model.Telemetry;
         info.Set(0, $"{t.IasKt:0}", t.Overspeed ? Theme.Warn : null);
         info.Set(1, $"{t.GroundSpeedKt:0}");
-        info.Set(2, $"{MathF.Round(t.AltitudeFt / 10) * 10:0}");
+        info.Set(2, $"{Math.Max(0, (int)MathF.Round(t.AltitudeFt / 10) * 10)}");
         info.Set(3, $"{((int)MathF.Round(t.HeadingDeg) + 359) % 360 + 1:000}°");
         info.Set(4, $"{MathF.Round(t.VerticalSpeedFpm / 10) * 10:+0;-0;0}", t.VerticalSpeedFpm < -2000 ? Theme.Caution : null);
         info.Set(5, $"{20 + t.Thrust * 80:0}%");
@@ -252,7 +252,8 @@ sealed class GameViewController : UIViewController
         if (t.OnGround) { c.Pitch = 0; c.Roll = 0; m.Controls = c; return; }
         c.Pitch = M.Clamp((2.5f - t.PitchDeg) * 0.1f, -0.5f, 0.5f);
         c.Roll = M.Clamp(-t.RollDeg * 0.05f, -0.4f, 0.4f);
-        c.Throttle = M.Clamp(0.42f + (142 - t.IasKt) * 0.03f, 0.1f, 1);
+        var cfg = sim.Model.Config;
+        c.Throttle = M.Clamp(cfg.ApproachThrottle + (cfg.ApproachKt - t.IasKt) * 0.03f, 0.1f, 1);
         m.Controls = c;
     }
 
@@ -286,7 +287,7 @@ sealed class GameViewController : UIViewController
 
     void ShowMenu()
     {
-        var a = UIAlertController.Create("Aerolume", "AL-220 · runway 36/18", UIAlertControllerStyle.ActionSheet);
+        var a = UIAlertController.Create("Aerolume", $"{sim.Aircraft.DisplayName} · runway 36/18", UIAlertControllerStyle.ActionSheet);
         a.AddAction(UIAlertAction.Create("Restart on runway 36", UIAlertActionStyle.Default, _ => { sim.ResetOnRunway(); SyncSliders(); }));
         a.AddAction(UIAlertAction.Create("Restart on 4 nm final", UIAlertActionStyle.Default, _ => { sim.ResetOnApproach(); SyncSliders(); }));
         foreach (var tod in new[] { TimeOfDay.Day, TimeOfDay.Dusk, TimeOfDay.Night })

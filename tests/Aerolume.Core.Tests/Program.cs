@@ -14,12 +14,13 @@ void Report(string label, FlightModel m, float t)
 }
 const float dt = 1f / 60f;
 
+foreach (var def in new[] { AircraftDefinition.B787_8, AircraftDefinition.AL220 })
 foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
 {
-    Console.WriteLine($"=== control law: {law}");
+    Console.WriteLine($"=== {def.DisplayName}, control law: {law}");
     // 1. Parked
     {
-        var m = new FlightModel { Law = law };
+        var m = new FlightModel(def.Config) { Law = law };
         m.PlaceOnGround(0, 1400, 0);
         for (int i = 0; i < 600; i++) m.Step(dt);
         Report("parked", m, 10);
@@ -28,14 +29,14 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     }
     // 2. Takeoff and climb
     {
-        var m = new FlightModel { Law = law };
+        var m = new FlightModel(def.Config) { Law = law };
         m.PlaceOnGround(0, 1400, 0);
         m.Controls.ParkingBrake = false; m.Controls.FlapIndex = 1; m.Controls.Throttle = 1;
         float t = 0, liftoff = -1, dist = 0;
         while (t < 90)
         {
             var tm = m.Telemetry;
-            if (tm.OnGround) m.Controls.Pitch = tm.IasKt > 140 ? (tm.PitchDeg < 9 ? 0.8f : 0.05f) : 0;
+            if (tm.OnGround) m.Controls.Pitch = tm.IasKt > def.Config.RotateKt ? (tm.PitchDeg < 9 ? 0.8f : 0.05f) : 0;
             else
             {
                 float k = law == ControlLaw.Direct ? 0.05f : 0.08f;
@@ -49,14 +50,14 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
             if (m.Telemetry.Crashed) break;
         }
         Report("climb", m, t);
-        Check(liftoff > 20 && liftoff < 60, $"liftoff between 20 and 60 s ({liftoff:F1})");
-        Check(dist > 900 && dist < 2600, $"liftoff distance plausible ({dist:F0} m)");
+        Check(liftoff > 20 && liftoff < 70, $"liftoff between 20 and 70 s ({liftoff:F1})");
+        Check(dist > 900 && dist < 3000, $"liftoff distance plausible ({dist:F0} m)");
         Check(m.Telemetry.AltitudeFt > 1200 && !m.Telemetry.Crashed, "past 1200 ft within 90 s");
         Check(MathF.Abs(m.Telemetry.HeadingDeg - 0) < 5 || MathF.Abs(m.Telemetry.HeadingDeg - 360) < 5, "kept runway heading");
     }
     // 3. Hands-off stability
     {
-        var m = new FlightModel { Law = law };
+        var m = new FlightModel(def.Config) { Law = law };
         m.Controls.GearDown = false; m.Controls.FlapIndex = 0; m.Controls.Throttle = 0.55f; m.Controls.ParkingBrake = false;
         m.PlaceInAir(new Vector3(0, 3000, 0), 90, 250, 3, 0, 0.55f);
         for (int i = 0; i < 60 * 60; i++) m.Step(dt);
@@ -65,10 +66,10 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     }
     // 4. Approach and landing
     {
-        var m = new FlightModel { Law = law };
-        m.Controls.GearDown = true; m.Controls.FlapIndex = 4; m.Controls.Throttle = 0.45f; m.Controls.ParkingBrake = false;
+        var m = new FlightModel(def.Config) { Law = law };
+        m.Controls.GearDown = true; m.Controls.FlapIndex = def.Config.FlapLabels.Length - 1; m.Controls.Throttle = 0.45f; m.Controls.ParkingBrake = false;
         float d = 3 * 1852;
-        m.PlaceInAir(new Vector3(0, d * MathF.Tan(3 * M.Deg) + 3.2f, 1500 + d), 0, 145, 2, -3, 0.45f);
+        m.PlaceInAir(new Vector3(0, d * MathF.Tan(3 * M.Deg) + 3.2f, 1500 + d), 0, def.Config.ApproachKt + 4, 2, -3, def.Config.ApproachThrottle);
         float t = 0;
         while (t < 220)
         {
@@ -82,7 +83,7 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
                 float k = law == ControlLaw.Direct ? 0.08f : 0.12f;
                 m.Controls.Pitch = M.Clamp((targetPitch - tm.PitchDeg) * k - (law == ControlLaw.Direct ? m.AngularVelocity.X * 2 : 0), -0.7f, 0.7f);
                 m.Controls.Roll = M.Clamp(-tm.RollDeg * 0.05f, -0.5f, 0.5f);
-                m.Controls.Throttle = tm.RadarAltitudeFt < 25 ? 0 : M.Clamp(0.42f + (138 - tm.IasKt) * 0.03f, 0.05f, 1);
+                m.Controls.Throttle = tm.RadarAltitudeFt < 25 ? 0 : M.Clamp(def.Config.ApproachThrottle + (def.Config.ApproachKt - tm.IasKt) * 0.03f, 0.05f, 1);
             }
             else { m.Controls.Throttle = 0; m.Controls.Pitch = 0; m.Controls.Brakes = 0.7f; m.Controls.Spoilers = true; }
             m.Step(dt); t += dt;
@@ -98,15 +99,16 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
 // Mesh sanity: no NaNs, indices in range, sizes reasonable
 {
     Console.WriteLine("=== meshes");
-    var plane = AircraftMeshBuilder.Build();
+    var plane = DreamlinerBuilder.Build();
+    var small = AircraftMeshBuilder.Build();
     var world = WorldMeshBuilder.Build();
-    foreach (var mesh in new[] { plane.Fuselage, plane.Airframe, plane.Gear, plane.Cockpit }.Concat(world.Meshes))
+    foreach (var mesh in new[] { plane.Fuselage, plane.Airframe, plane.Gear, plane.Cockpit, small.Fuselage, small.Airframe }.Concat(world.Meshes))
     {
         bool finite = mesh.Vertices.All(v => float.IsFinite(v.Position.X + v.Position.Y + v.Position.Z + v.Normal.X + v.Normal.Y + v.Normal.Z));
         bool inRange = mesh.Indices.All(i => i < mesh.Vertices.Count) && mesh.Indices.Count % 3 == 0;
         Check(finite && inRange && mesh.Vertices.Count > 0, $"{mesh.Name}: {mesh.Vertices.Count} vertices, {mesh.Indices.Count / 3} triangles");
     }
-    Check(plane.Livery.Width == 2048 && world.Textures.Count == 3, "textures generated");
+    Check(plane.Livery.Width == 4096 && small.Livery.Width == 2048 && world.Textures.Count == 3, "textures generated");
     Check(Airport.Lamps().Count > 200, $"airport lamps: {Airport.Lamps().Count}");
 }
 

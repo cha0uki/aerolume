@@ -2,6 +2,17 @@ using System.Numerics;
 
 namespace Aerolume.Core.Meshes;
 
+/// <summary>Meshes and livery for one aircraft type.</summary>
+public sealed class AircraftModel
+{
+    public MeshData Fuselage = null!;   // textured with the livery
+    public MeshData Airframe = null!;   // wings, tail, nacelles (vertex coloured; wings flex in the vertex shader)
+    public MeshData Gear = null!;
+    public MeshData Cockpit = null!;    // interior, only drawn from the cockpit camera
+    public Image Livery = null!;
+    public float WingRootX = 2.0f, WingTipX = 17.2f;
+}
+
 /// <summary>
 /// Procedural model of the AL-220 (original design): lofted fuselage, cambered swept wings with winglets,
 /// tail surfaces, nacelles and landing gear. Body frame: -z nose, +y up, +x right wing.
@@ -18,16 +29,7 @@ public static class AircraftMeshBuilder
 
     public const float NoseZ = -19.4f, TailZ = 22.6f;
 
-    public sealed class Model
-    {
-        public MeshData Fuselage = null!;   // textured with the livery
-        public MeshData Airframe = null!;   // wings, tail, nacelles (vertex coloured)
-        public MeshData Gear = null!;
-        public MeshData Cockpit = null!;    // interior, only drawn from the cockpit camera
-        public Image Livery = null!;
-    }
-
-    public static Model Build() => new()
+    public static AircraftModel Build() => new()
     {
         Fuselage = BuildFuselage(),
         Airframe = BuildAirframe(),
@@ -280,21 +282,21 @@ public static class AircraftMeshBuilder
         return m;
     }
 
-    static MeshData BuildCockpit()
+    public static MeshData BuildCockpit(float dz = 0)
     {
         var m = new MeshData("cockpit") { Specular = 0.1f };
         var dark = new Vector4(0.12f, 0.13f, 0.15f, 1);
         var frame = new Vector4(0.18f, 0.19f, 0.21f, 1);
-        m.Box(new Vector3(0, 0.45f, -17.3f), new Vector3(3.6f, 0.45f, 1.3f), dark);                 // glareshield
-        m.Box(new Vector3(0, -0.35f, -16.9f), new Vector3(3.6f, 1.4f, 0.15f), dark);                // panel
+        m.Box(new Vector3(0, 0.45f, -17.3f + dz), new Vector3(3.6f, 0.45f, 1.3f), dark);                 // glareshield
+        m.Box(new Vector3(0, -0.35f, -16.9f + dz), new Vector3(3.6f, 1.4f, 0.15f), dark);                // panel
         // screens
         foreach (float x in new[] { -1.35f, -0.55f, 0.55f, 1.35f })
-            m.Box(new Vector3(x, -0.25f, -16.8f), new Vector3(0.7f, 0.55f, 0.02f), new Vector4(0.05f, 0.12f, 0.22f, 1));
+            m.Box(new Vector3(x, -0.25f, -16.8f + dz), new Vector3(0.7f, 0.55f, 0.02f), new Vector4(0.05f, 0.12f, 0.22f, 1));
         // window frame posts and roof
         foreach (float x in new[] { -1.55f, -0.02f, 1.55f })
-            m.Box(new Vector3(x, 1.2f, -17.0f), new Vector3(0.12f, 1.2f, 0.12f), frame, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -0.5f));
-        m.Box(new Vector3(0, 1.85f, -16.3f), new Vector3(3.8f, 0.1f, 1.8f), frame);
-        foreach (float x in new[] { -1.9f, 1.9f }) m.Box(new Vector3(x, 0.8f, -16.4f), new Vector3(0.1f, 2.4f, 2.2f), frame);
+            m.Box(new Vector3(x, 1.2f, -17.0f + dz), new Vector3(0.12f, 1.2f, 0.12f), frame, Quaternion.CreateFromAxisAngle(Vector3.UnitX, -0.5f));
+        m.Box(new Vector3(0, 1.85f, -16.3f + dz), new Vector3(3.8f, 0.1f, 1.8f), frame);
+        foreach (float x in new[] { -1.9f, 1.9f }) m.Box(new Vector3(x, 0.8f, -16.4f + dz), new Vector3(0.1f, 2.4f, 2.2f), frame);
         return m;
     }
 }

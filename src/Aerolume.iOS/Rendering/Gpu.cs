@@ -9,7 +9,7 @@ namespace Aerolume.iOS.Rendering;
 unsafe struct FrameUniforms
 {
     public Matrix4x4 ViewProj, InvViewProj, ShadowViewProj;
-    public Vector4 CameraPos, CameraRight, CameraUp, SunDir, SunColor, SkyAmbient, GroundAmbient, FogColor, Params, HorizonColor, ZenithColor;
+    public Vector4 CameraPos, CameraRight, CameraUp, SunDir, SunColor, SkyAmbient, GroundAmbient, FogColor, Params, HorizonColor, ZenithColor, Clouds;
     public fixed float SpotPos[32];
     public fixed float SpotDir[32];
     public fixed float SpotColor[32];
@@ -19,7 +19,7 @@ unsafe struct FrameUniforms
 struct ObjectUniforms
 {
     public Matrix4x4 Model;
-    public Vector4 Tint, Emissive, Material;
+    public Vector4 Tint, Emissive, Material, Extra;
 }
 
 [StructLayout(LayoutKind.Sequential)]

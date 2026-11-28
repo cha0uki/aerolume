@@ -22,7 +22,7 @@ sealed class Renderer : MTKViewDelegate
     readonly IMTLDevice device;
     readonly IMTLCommandQueue queue;
     readonly SimSession sim;
-    readonly IMTLRenderPipelineState litPipeline, skyPipeline, glowPipeline, shadowPipeline;
+    readonly IMTLRenderPipelineState litPipeline, skyPipeline, glowPipeline, shadowPipeline, cloudPipeline;
     readonly IMTLDepthStencilState depthWrite, depthRead, depthOff, shadowDepth;
     readonly IMTLSamplerState repeatSampler, clampSampler;
     readonly IMTLTexture shadowMap, whiteTexture;
@@ -32,8 +32,10 @@ sealed class Renderer : MTKViewDelegate
     readonly IMTLBuffer staticLamps;
     readonly nuint staticLampCount;
     readonly List<Lamp> dynamicLamps = new();
+    readonly AircraftModel plane;
     double lastTime;
     float gearPosition = 1;
+    float wingFlex;
 
     public Action<float>? AfterUpdate;   // called on the main thread each frame with dt
     public bool Paused;
@@ -54,7 +56,7 @@ sealed class Renderer : MTKViewDelegate
         vd.Attributes[3].Format = MTLVertexFormat.Float4; vd.Attributes[3].Offset = 32; vd.Attributes[3].BufferIndex = 0;
         vd.Layouts[0].Stride = (nuint)Vertex.Stride;
 
-        IMTLRenderPipelineState Make(string vs, string? fs, bool vertexDescriptor, bool additive, bool depthOnly)
+        IMTLRenderPipelineState Make(string vs, string? fs, bool vertexDescriptor, bool additive, bool depthOnly, bool premultiplied = false)
         {
             var pd = new MTLRenderPipelineDescriptor
             {
@@ -67,6 +69,14 @@ sealed class Renderer : MTKViewDelegate
             if (!depthOnly)
             {
                 pd.ColorAttachments[0].PixelFormat = view.ColorPixelFormat;
+                if (premultiplied)
+                {
+                    pd.ColorAttachments[0].BlendingEnabled = true;
+                    pd.ColorAttachments[0].SourceRgbBlendFactor = MTLBlendFactor.One;
+                    pd.ColorAttachments[0].DestinationRgbBlendFactor = MTLBlendFactor.OneMinusSourceAlpha;
+                    pd.ColorAttachments[0].SourceAlphaBlendFactor = MTLBlendFactor.One;
+                    pd.ColorAttachments[0].DestinationAlphaBlendFactor = MTLBlendFactor.OneMinusSourceAlpha;
+                }
                 if (additive)
                 {
                     pd.ColorAttachments[0].BlendingEnabled = true;
@@ -86,6 +96,7 @@ sealed class Renderer : MTKViewDelegate
         skyPipeline = Make("vs_sky", "fs_sky", false, false, false);
         glowPipeline = Make("vs_glow", "fs_glow", false, true, false);
         shadowPipeline = Make("vs_shadow", null, true, false, true);
+        cloudPipeline = Make("vs_cloud", "fs_cloud", false, false, false, premultiplied: true);
 
         // Reverse-Z: larger depth is closer.
         depthWrite = device.CreateDepthStencilState(new MTLDepthStencilDescriptor { DepthCompareFunction = MTLCompareFunction.GreaterEqual, DepthWriteEnabled = true })!;
@@ -116,7 +127,7 @@ sealed class Renderer : MTKViewDelegate
         var world = WorldMeshBuilder.Build();
         foreach (var m in world.Meshes) worldMeshes.Add(GpuMesh.Upload(device, m));
         foreach (var (id, img) in world.Textures) textures[id] = TextureLoader.Create(device, queue, img);
-        var plane = AircraftMeshBuilder.Build();
+        plane = sim.Aircraft.BuildModel();
         textures[TextureId.Livery] = TextureLoader.Create(device, queue, plane.Livery);
         fuselage = GpuMesh.Upload(device, plane.Fuselage);
         airframe = GpuMesh.Upload(device, plane.Airframe);
@@ -170,12 +181,13 @@ sealed class Renderer : MTKViewDelegate
         var aircraftPos = sim.Model.Position;
         var shadowUp = MathF.Abs(light.SunDir.Y) > 0.95f ? Vector3.UnitX : Vector3.UnitY;
         var lightView = Matrix4x4.CreateLookAt(aircraftPos + light.SunDir * 220, aircraftPos, shadowUp);
-        var shadowViewProj = lightView * Matrix4x4.CreateOrthographic(72, 72, 1, 450);
+        float ext = sim.Aircraft.ShadowExtent;
+        var shadowViewProj = lightView * Matrix4x4.CreateOrthographic(ext, ext, 1, 500);
 
         var fu = new FrameUniforms
         {
             ViewProj = viewProj, InvViewProj = invViewProj, ShadowViewProj = shadowViewProj,
-            CameraPos = new Vector4(eye, 1),
+            CameraPos = new Vector4(eye, (float)(sim.Clock % 10000)),
             CameraRight = new Vector4(viewM.M11, viewM.M21, viewM.M31, 0),
             CameraUp = new Vector4(viewM.M12, viewM.M22, viewM.M32, 0),
             SunDir = new Vector4(light.SunDir, light.SunIntensity),
@@ -183,6 +195,7 @@ sealed class Renderer : MTKViewDelegate
             SkyAmbient = new Vector4(light.SkyAmbient, 1), GroundAmbient = new Vector4(light.GroundAmbient, 1),
             FogColor = new Vector4(light.Horizon * 0.92f, light.FogDensity),
             HorizonColor = new Vector4(light.Horizon, 1), ZenithColor = new Vector4(light.Zenith, 1),
+            Clouds = new Vector4(light.CloudBase, light.CloudCover, 300, (float)(sim.Clock * 0.0025 % 1000)),
         };
         var spots = sim.SpotLights(eye);
         int n = Math.Min(spots.Count, 8);
@@ -196,7 +209,11 @@ sealed class Renderer : MTKViewDelegate
         fu.Params = new Vector4((float)(sim.Clock % 1000), light.Exposure, light.Night, n);
 
         var aircraftM = sim.AircraftMatrix;
-        var gearM = Matrix4x4.CreateTranslation(0, (1 - gearPosition) * 1.6f, 0) * aircraftM;
+        var gearM = Matrix4x4.CreateTranslation(0, (1 - gearPosition) * sim.Aircraft.GearRetractLift, 0) * aircraftM;
+        var tm = sim.Model.Telemetry;
+        float flexPerG = plane.WingTipX * 0.07f;
+        float flexTarget = tm.OnGround ? flexPerG * 0.15f : flexPerG * Math.Clamp(tm.GLoad, -0.5f, 2.5f);
+        wingFlex += (flexTarget - wingFlex) * Math.Clamp(dt * 3, 0, 1);
         bool showGear = gearPosition > 0.05f;
 
         var cb = queue.CommandBuffer()!;
@@ -217,7 +234,7 @@ sealed class Renderer : MTKViewDelegate
                 se.SetCullMode(MTLCullMode.None);
                 se.SetVertexBytes((IntPtr)(&fu), (nuint)sizeof(FrameUniforms), 1);
                 DrawMesh(se, fuselage, aircraftM, false);
-                DrawMesh(se, airframe, aircraftM, false);
+                DrawMesh(se, airframe, aircraftM, false, wingFlex);
                 if (showGear) DrawMesh(se, gear, gearM, false);
             }
             se.EndEncoding();
@@ -243,9 +260,17 @@ sealed class Renderer : MTKViewDelegate
         enc.SetFragmentSamplerState(clampSampler, 1);
         foreach (var m in worldMeshes) DrawMesh(enc, m, Matrix4x4.Identity, shadows);
         if (!interior) DrawMesh(enc, fuselage, aircraftM, shadows);
-        DrawMesh(enc, airframe, aircraftM, shadows);
+        DrawMesh(enc, airframe, aircraftM, shadows, wingFlex);
         if (showGear && !interior) DrawMesh(enc, gear, gearM, shadows);
         if (interior) DrawMesh(enc, cockpit, aircraftM, false);
+
+        // cloud layer (premultiplied alpha, depth-tested against terrain and aircraft)
+        if (light.CloudCover > 0.01f)
+        {
+            enc.SetRenderPipelineState(cloudPipeline);
+            enc.SetDepthStencilState(depthRead);
+            enc.DrawPrimitives(MTLPrimitiveType.TriangleStrip, 0, 4);
+        }
 
         // light glows
         sim.DynamicLamps(dynamicLamps);
@@ -267,7 +292,7 @@ sealed class Renderer : MTKViewDelegate
         cb.Commit();
     }
 
-    unsafe void DrawMesh(IMTLRenderCommandEncoder enc, GpuMesh mesh, Matrix4x4 model, bool receiveShadow)
+    unsafe void DrawMesh(IMTLRenderCommandEncoder enc, GpuMesh mesh, Matrix4x4 model, bool receiveShadow, float flex = 0)
     {
         var src = mesh.Source;
         var ou = new ObjectUniforms
@@ -275,7 +300,8 @@ sealed class Renderer : MTKViewDelegate
             Model = model,
             Tint = Vector4.One,
             Emissive = new Vector4(src.Emissive, 0),
-            Material = new Vector4(src.Specular, src.Shininess, src.Texture == TextureId.None ? 0 : 1, receiveShadow ? 1 : 0),
+            Material = new Vector4(src.Specular, Math.Clamp(MathF.Log2(MathF.Max(src.Shininess, 1)) / 7f, 0, 0.95f), src.Texture == TextureId.None ? 0 : 1, receiveShadow ? 1 : 0),
+            Extra = new Vector4(flex, plane.WingRootX, plane.WingTipX, src.Name == "terrain" ? 1 : 0),
         };
         enc.SetVertexBytes((IntPtr)(&ou), (nuint)sizeof(ObjectUniforms), 2);
         enc.SetFragmentBytes((IntPtr)(&ou), (nuint)sizeof(ObjectUniforms), 2);

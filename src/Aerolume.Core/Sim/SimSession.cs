@@ -14,6 +14,7 @@ public struct Lighting
     public Vector3 SkyAmbient, GroundAmbient;
     public Vector3 Horizon, Zenith;
     public float FogDensity, Exposure, Night;
+    public float CloudBase, CloudCover;
 }
 
 public struct SpotLight
@@ -25,7 +26,8 @@ public struct SpotLight
 /// <summary>Everything the renderer and HUD need: the aircraft, cameras, lights and time of day.</summary>
 public sealed class SimSession
 {
-    public readonly FlightModel Model = new();
+    public readonly AircraftDefinition Aircraft;
+    public readonly FlightModel Model;
     public CameraMode Camera = CameraMode.Chase;
     public TimeOfDay Time = TimeOfDay.Day;
     public bool LandingLights = true, NavLights = true, Strobes = true, Beacon = true, LogoLights = true;
@@ -40,17 +42,25 @@ public sealed class SimSession
 
     public readonly IReadOnlyList<Lamp> AirportLamps = Airport.Lamps();
 
+    public SimSession(AircraftDefinition? aircraft = null)
+    {
+        Aircraft = aircraft ?? AircraftDefinition.Default;
+        Model = new FlightModel(Aircraft.Config);
+        OrbitDistance = Aircraft.OrbitDistance;
+    }
+
     public void ResetOnRunway()
     {
-        Model.PlaceOnGround(0, Airport.SouthThresholdZ - 45, 0);
+        Model.PlaceOnGround(0, Airport.SouthThresholdZ - 30 - Model.Config.Gear[0].Position.Z, 0);
         chaseInit = false;
     }
 
     public void ResetOnApproach(float miles = 4)
     {
         float d = miles * 1852;
-        Model.Controls = new ControlInputs { GearDown = true, FlapIndex = 4, Throttle = 0.45f };
-        Model.PlaceInAir(new Vector3(0, d * MathF.Tan(3 * M.Deg) + 15, Airport.SouthThresholdZ + d), 0, 142, 2.5f, -3, 0.45f);
+        var c = Model.Config;
+        Model.Controls = new ControlInputs { GearDown = true, FlapIndex = c.FlapLabels.Length - 1, Throttle = c.ApproachThrottle };
+        Model.PlaceInAir(new Vector3(0, d * MathF.Tan(3 * M.Deg) + 15, Airport.SouthThresholdZ + d), 0, c.ApproachKt, 2.5f, -3, c.ApproachThrottle);
         chaseInit = false;
     }
 
@@ -70,7 +80,7 @@ public sealed class SimSession
         var fwd = Model.Orientation.Forward();
         var flat = new Vector3(fwd.X, 0, fwd.Z);
         flat = flat.LengthSquared() > 1e-4f ? Vector3.Normalize(flat) : -Vector3.UnitZ;
-        var desired = Model.Position - flat * 52 + new Vector3(0, 12 - fwd.Y * 18, 0);
+        var desired = Model.Position - flat * Aircraft.ChaseDistance + new Vector3(0, Aircraft.ChaseHeight - fwd.Y * 18, 0);
         if (!chaseInit) { chasePos = desired; chaseVel = Vector3.Zero; chaseInit = true; }
         const float k = 5.5f;
         float h = MathF.Min(dt, 1f / 30);
@@ -90,7 +100,7 @@ public sealed class SimSession
             case CameraMode.Cockpit:
             {
                 var look = Quaternion.CreateFromAxisAngle(Vector3.UnitY, LookYaw) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, LookPitch - 0.09f);
-                var eye = pos + q.ToWorld(new Vector3(-0.55f, 1.0f, -16.2f));
+                var eye = pos + q.ToWorld(Aircraft.CockpitEye);
                 var dir = q.ToWorld(Vector3.Transform(-Vector3.UnitZ, look));
                 return (eye, eye + dir, q.Up(), 72 / Zoom, true);
             }
@@ -111,7 +121,7 @@ public sealed class SimSession
             default:
             {
                 var fwd = q.Forward();
-                return (chaseInit ? chasePos : pos + new Vector3(0, 12, 52), pos + fwd * 14 + new Vector3(0, 2, 0), Vector3.UnitY, 60, false);
+                return (chaseInit ? chasePos : pos + new Vector3(0, Aircraft.ChaseHeight, Aircraft.ChaseDistance), pos + fwd * 20 + new Vector3(0, 3, 0), Vector3.UnitY, 60, false);
             }
         }
     }
@@ -132,21 +142,21 @@ public sealed class SimSession
                 SunDir = Dir(262, 5), SunColor = new(1.0f, 0.55f, 0.28f), SunIntensity = 1.6f,
                 SkyAmbient = new(0.20f, 0.20f, 0.30f), GroundAmbient = new(0.10f, 0.07f, 0.06f),
                 Horizon = new(0.95f, 0.55f, 0.35f), Zenith = new(0.14f, 0.20f, 0.42f),
-                FogDensity = 0.000055f, Exposure = 1.25f, Night = 0.55f,
+                FogDensity = 0.000055f, Exposure = 1.25f, Night = 0.55f, CloudBase = 2_100, CloudCover = 0.5f,
             },
             TimeOfDay.Night => new Lighting
             {
                 SunDir = Dir(140, 38), SunColor = new(0.55f, 0.65f, 0.95f), SunIntensity = 0.07f,
                 SkyAmbient = new(0.025f, 0.03f, 0.055f), GroundAmbient = new(0.008f, 0.008f, 0.012f),
                 Horizon = new(0.035f, 0.045f, 0.08f), Zenith = new(0.005f, 0.008f, 0.02f),
-                FogDensity = 0.00004f, Exposure = 1.6f, Night = 1,
+                FogDensity = 0.00004f, Exposure = 1.6f, Night = 1, CloudBase = 1_900, CloudCover = 0.35f,
             },
             _ => new Lighting
             {
                 SunDir = Dir(215, 47), SunColor = new(1.0f, 0.95f, 0.86f), SunIntensity = 2.9f,
                 SkyAmbient = new(0.42f, 0.50f, 0.65f), GroundAmbient = new(0.20f, 0.19f, 0.15f),
                 Horizon = new(0.72f, 0.82f, 0.92f), Zenith = new(0.18f, 0.40f, 0.78f),
-                FogDensity = 0.000045f, Exposure = 0.95f, Night = 0,
+                FogDensity = 0.000045f, Exposure = 0.95f, Night = 0, CloudBase = 1_700, CloudCover = 0.45f,
             },
         };
     }
@@ -157,20 +167,20 @@ public sealed class SimSession
         var list = new List<SpotLight>(8);
         var q = Model.Orientation;
         if (LandingLights)
-            foreach (float side in new[] { -1f, 1f })
+            foreach (var l in Aircraft.LandingLights)
                 list.Add(new SpotLight
                 {
-                    Position = Model.Position + q.ToWorld(new Vector3(side * 4.0f, -1.6f, -6.5f)),
-                    Direction = q.ToWorld(Vector3.Normalize(new Vector3(side * 0.02f, -0.075f, -1))),
-                    Color = new Vector3(1.0f, 0.96f, 0.88f) * 32, Range = 900,
+                    Position = Model.Position + q.ToWorld(l),
+                    Direction = q.ToWorld(Vector3.Normalize(new Vector3(MathF.Sign(l.X) * 0.02f, -0.075f, -1))),
+                    Color = new Vector3(1.0f, 0.96f, 0.88f) * 38, Range = 1000,
                     CosInner = MathF.Cos(7 * M.Deg), CosOuter = MathF.Cos(20 * M.Deg),
                 });
         if (LandingLights && Model.Telemetry.OnGround)
             list.Add(new SpotLight   // nose-gear taxi light
             {
-                Position = Model.Position + q.ToWorld(new Vector3(0, -2.2f, -12.6f)),
+                Position = Model.Position + q.ToWorld(Aircraft.TaxiLight),
                 Direction = q.ToWorld(Vector3.Normalize(new Vector3(0, -0.16f, -1))),
-                Color = new Vector3(1.0f, 0.95f, 0.85f) * 14, Range = 260,
+                Color = new Vector3(1.0f, 0.95f, 0.85f) * 16, Range = 280,
                 CosInner = MathF.Cos(14 * M.Deg), CosOuter = MathF.Cos(34 * M.Deg),
             });
         if (Time != TimeOfDay.Day)
@@ -188,28 +198,29 @@ public sealed class SimSession
         output.Clear();
         var q = Model.Orientation; var p = Model.Position;
         Vector3 W(Vector3 local) => p + q.ToWorld(local);
+        var A = Aircraft;
         if (NavLights)
         {
-            output.Add(new Lamp(W(new(-17.2f, 0.05f, 3.6f)), Airport.Red, 0.55f, LampKind.Obstruction));
-            output.Add(new Lamp(W(new(17.2f, 0.05f, 3.6f)), Airport.Green, 0.55f, LampKind.Obstruction));
-            output.Add(new Lamp(W(new(0, 1.2f, 22.6f)), new Vector4(1, 1, 1, 1), 0.5f, LampKind.Obstruction));
+            output.Add(new Lamp(W(A.NavLeft), Airport.Red, 0.6f, LampKind.Obstruction));
+            output.Add(new Lamp(W(A.NavRight), Airport.Green, 0.6f, LampKind.Obstruction));
+            output.Add(new Lamp(W(A.TailLight), new Vector4(1, 1, 1, 1), 0.5f, LampKind.Obstruction));
         }
         double t = Clock;
         if (Beacon && (t % 1.2) < 0.12)
         {
-            output.Add(new Lamp(W(new(0, 2.1f, 1.5f)), Airport.Red, 0.9f, LampKind.Obstruction));
-            output.Add(new Lamp(W(new(0, -2.15f, 2.5f)), Airport.Red, 0.9f, LampKind.Obstruction));
+            output.Add(new Lamp(W(A.BeaconTop), Airport.Red, 1.0f, LampKind.Obstruction));
+            output.Add(new Lamp(W(A.BeaconBottom), Airport.Red, 1.0f, LampKind.Obstruction));
         }
         double ph = t % 1.3;
-        if (Strobes && !Model.Telemetry.OnGround || Strobes && Model.Controls.Throttle > 0.5f)
+        if (Strobes && (!Model.Telemetry.OnGround || Model.Controls.Throttle > 0.5f))
             if (ph < 0.05 || (ph > 0.14 && ph < 0.19))
             {
-                output.Add(new Lamp(W(new(-17.25f, 0.05f, 4.1f)), new Vector4(1, 1, 1, 1), 1.8f, LampKind.Obstruction));
-                output.Add(new Lamp(W(new(17.25f, 0.05f, 4.1f)), new Vector4(1, 1, 1, 1), 1.8f, LampKind.Obstruction));
+                output.Add(new Lamp(W(A.StrobeLeft), new Vector4(1, 1, 1, 1), 2.2f, LampKind.Obstruction));
+                output.Add(new Lamp(W(A.StrobeRight), new Vector4(1, 1, 1, 1), 2.2f, LampKind.Obstruction));
             }
         if (LandingLights)
-            foreach (float side in new[] { -1f, 1f })
-                output.Add(new Lamp(W(new(side * 4.0f, -1.6f, -6.5f)), new Vector4(1, 0.97f, 0.9f, 1), 1.4f, LampKind.Flood));
+            foreach (var l in A.LandingLights)
+                output.Add(new Lamp(W(l), new Vector4(1, 0.97f, 0.9f, 1), 1.6f, LampKind.Flood));
         // PAPI: each box shows white above its transition angle, red below.
         float[] transition = { 3.5f, 3.17f, 2.83f, 2.5f };   // outermost (far left) to innermost
         int idx = 0;

@@ -4,10 +4,11 @@ namespace Aerolume.Core.Sim;
 
 public readonly record struct GearLeg(Vector3 Position, float Stiffness, float Damping, bool Steerable, bool Braked);
 
-/// <summary>Generic medium twin-jet airliner (original "AL-220"). All values are SI.</summary>
+/// <summary>Flight-model parameters. Defaults describe the generic AL-220; see AircraftDefinition for other types. All values are SI.</summary>
 public sealed class AircraftConfig
 {
     public string Name = "AL-220";
+    public float RotateKt = 140, ApproachKt = 138, ApproachThrottle = 0.42f;
     public float EmptyMass = 44_000, FuelMass = 9_000, PayloadMass = 12_000;
     public float Mass => EmptyMass + FuelMass + PayloadMass;
     public Vector3 Inertia = new(3.4e6f, 5.6e6f, 2.4e6f);    // about body x (pitch), y (yaw), z (roll)

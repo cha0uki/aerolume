@@ -87,14 +87,16 @@ jobs:
             xcrun simctl io "$DEV" screenshot "shots/$name.png"
           }
           shoot 1-runway-chase      -scenario runway   -camera chase
-          shoot 2-runway-orbit      -scenario runway   -camera orbit -yaw 2.3 -pitch 0.16 -dist 58
+          shoot 2-runway-orbit      -scenario runway   -camera orbit -yaw 2.3 -pitch 0.14 -dist 92
           shoot 3-cockpit           -scenario runway   -camera cockpit
           shoot 4-final-chase       -scenario approach -camera chase -miles 2.5
-          shoot 5-final-orbit       -scenario approach -camera orbit -miles 3 -yaw -0.9 -pitch 0.08 -dist 45
-          shoot 6-dusk-orbit        -scenario runway   -camera orbit -time dusk -yaw 2.8 -pitch 0.12 -dist 70
+          shoot 5-final-orbit       -scenario approach -camera orbit -miles 3 -yaw -0.8 -pitch 0.06 -dist 80
+          shoot 6-dusk-orbit        -scenario runway   -camera orbit -time dusk -yaw 2.8 -pitch 0.12 -dist 100
           shoot 7-night-runway      -scenario runway   -camera chase -time night
           shoot 8-night-final       -scenario approach -camera chase -time night -miles 1.2
           shoot 9-joystick-hud      -scenario runway   -camera chase -joystick 1
+          shoot 10-wing-flex        -scenario approach -camera orbit -miles 4 -yaw 1.5 -pitch 0.02 -dist 70
+          shoot 11-above-clouds     -scenario approach -camera orbit -miles 4 -yaw 0.5 -pitch 0.35 -dist 120
           xcrun simctl spawn "$DEV" log show --last 5m --style compact --predicate 'process == "Aerolume"' > shots/app-log.txt 2>&1 || true
           ls -l shots
 
