@@ -88,6 +88,8 @@ sealed class GpuModel
 {
     public readonly List<GpuMesh> Meshes = new();
     public int Triangles;
+    /// <summary>Ray picker over the meshes (model space) for clickable panel controls.</summary>
+    public Aerolume.Core.Cockpit.Picker? Picker;
 
     public static GpuModel Load(IMTLDevice device, IMTLCommandQueue queue, string path)
     {
@@ -110,6 +112,7 @@ sealed class GpuModel
             }
             model.Meshes.Add(g);
         }
+        model.Picker = new Aerolume.Core.Cockpit.Picker(model.Meshes.Select(m => m.Source).ToList());
         return model;
     }
 

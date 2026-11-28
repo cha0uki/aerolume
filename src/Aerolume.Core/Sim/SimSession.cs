@@ -32,6 +32,14 @@ public sealed class SimSession
     public TimeOfDay Time = TimeOfDay.Day;
     public bool LandingLights = true, NavLights = true, Strobes = true, Beacon = true, LogoLights = true;
     public double Clock;
+    public readonly Autopilot Autopilot = new();
+    public readonly EfisState Efis = new();
+    /// <summary>Autobrake selector: 0 RTO, 1 OFF, 2..4 = 1..3, 5 MAX.</summary>
+    public int Autobrake = 1;
+    /// <summary>Positions of every panel switch the crew has touched (including ones with no simulated system yet).</summary>
+    public readonly Dictionary<string, int> Switches = new();
+    bool autobrakeActive, wasAirborne;
+    float lastThrottle;
 
     // Camera state
     public float OrbitYaw = 2.4f, OrbitPitch = 0.22f, OrbitDistance = 62;
@@ -49,14 +57,35 @@ public sealed class SimSession
         OrbitDistance = Aircraft.OrbitDistance;
     }
 
+    void UpdateAutobrake()
+    {
+        var t = Model.Telemetry; var c = Model.Controls;
+        if (!t.OnGround) { wasAirborne = true; autobrakeActive = false; lastThrottle = c.Throttle; return; }
+        float level = Autobrake switch { 2 => 0.35f, 3 => 0.5f, 4 => 0.7f, 5 => 1f, _ => 0 };
+        bool idle = c.Throttle < 0.12f;
+        // landing: after touchdown with the thrust levers at idle
+        if (!autobrakeActive && wasAirborne && level > 0 && idle && t.GroundSpeedKt > 40) autobrakeActive = true;
+        // rejected take-off: thrust levers pulled back above 80 kt
+        if (!autobrakeActive && Autobrake == 0 && lastThrottle > 0.5f && idle && t.GroundSpeedKt > 80) { autobrakeActive = true; level = 1; }
+        if (autobrakeActive)
+        {
+            if (!idle || t.GroundSpeedKt < 5) { autobrakeActive = false; wasAirborne = false; c.Brakes = 0; }
+            else c.Brakes = MathF.Max(c.Brakes, Autobrake == 0 ? 1 : level);
+            Model.Controls = c;
+        }
+        lastThrottle = c.Throttle;
+    }
+
     public void ResetOnRunway()
     {
+        Autopilot.Disconnect(this, ""); wasAirborne = false; autobrakeActive = false;
         Model.PlaceOnGround(0, Airport.SouthThresholdZ - 30 - Model.Config.Gear[0].Position.Z, 0);
         chaseInit = false;
     }
 
     public void ResetOnApproach(float miles = 4)
     {
+        Autopilot.Disconnect(this, ""); wasAirborne = true; autobrakeActive = false;
         float d = miles * 1852;
         var c = Model.Config;
         Model.Controls = new ControlInputs { GearDown = true, FlapIndex = c.FlapLabels.Length - 1, Throttle = c.ApproachThrottle };
@@ -66,6 +95,8 @@ public sealed class SimSession
 
     public void Update(float dt)
     {
+        Autopilot.Update(this, dt);
+        UpdateAutobrake();
         Model.Step(dt);
         Clock += dt;
         UpdateChase(dt);

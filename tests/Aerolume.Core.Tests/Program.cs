@@ -162,5 +162,100 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     Check(Aerolume.Core.Avionics.OpenGC.StrokeFont.Width("10", 4) > Aerolume.Core.Avionics.OpenGC.StrokeFont.Width("1.", 4), "proportional font advances");
 }
 
+{
+    Console.WriteLine("=== Autopilot (737-800)");
+    var sim = new SimSession(AircraftDefinition.B737_800);
+    sim.Model.Controls = new ControlInputs { GearDown = false, FlapIndex = 0, Throttle = 0.55f };
+    sim.Model.PlaceInAir(new Vector3(0, 3000 / Units.FtPerM, 0), 0, 240, 2, 0, 0.55f);
+    var ap = sim.Autopilot;
+    ap.HeadingDeg = 90; ap.AltitudeFt = 6000; ap.SpeedKt = 250;
+    ap.ToggleAtArm(sim);
+    ap.PressHdgSel();
+    ap.PressLvlChg(sim);
+    ap.ToggleCmdA(sim);
+    Check(ap.Engaged && sim.Model.Law == ControlLaw.Assisted, "CMD A engages through the fly-by-wire law");
+    float t = 0; bool captured = false;
+    for (; t < 300; t += dt)
+    {
+        sim.Update(dt);
+        if (ap.Vertical == VerticalMode.AltHold) captured = true;
+        if ((int)(t / dt) % 1800 == 0) Report("AP", sim.Model, t);
+    }
+    var tm = sim.Model.Telemetry;
+    Report("AP end", sim.Model, t);
+    Check(!tm.Crashed, "autopilot flight did not crash");
+    Check(MathF.Abs(((tm.HeadingDeg - 90) % 360 + 540) % 360 - 180) < 3, $"HDG SEL turned to 090 (now {tm.HeadingDeg:F1})");
+    Check(captured && MathF.Abs(tm.AltitudeFt - 6000) < 120, $"LVL CHG climbed and captured 6000 ft (now {tm.AltitudeFt:F0}, mode {ap.Vertical})");
+    Check(MathF.Abs(tm.IasKt - 250) < 12, $"A/T holds 250 kt (now {tm.IasKt:F0})");
+    Check(MathF.Abs(tm.VerticalSpeedFpm) < 300, $"level after capture (V/S {tm.VerticalSpeedFpm:F0})");
+
+    // V/S descent and recapture
+    ap.AltitudeFt = 4000; ap.PressVs(sim); ap.VertSpeedFpm = -1200;
+    float minVs = 0;
+    for (float t2 = 0; t2 < 200; t2 += dt) { sim.Update(dt); minVs = MathF.Min(minVs, sim.Model.Telemetry.VerticalSpeedFpm); }
+    tm = sim.Model.Telemetry;
+    Report("V/S end", sim.Model, t + 200);
+    Check(minVs < -900 && minVs > -2200, $"V/S -1200 flown (min {minVs:F0} fpm)");
+    Check(MathF.Abs(tm.AltitudeFt - 4000) < 150 && ap.Vertical is VerticalMode.AltHold or VerticalMode.AltAcq, $"V/S captured 4000 ft (now {tm.AltitudeFt:F0}, {ap.Vertical})");
+
+    ap.Disconnect(sim, "test");
+    Check(!ap.Engaged && sim.Model.Law == ControlLaw.Direct, "disconnect restores the pilot's control law");
+}
+
+{
+    Console.WriteLine("=== Clickable panel controls");
+    var sim = new SimSession(AircraftDefinition.B737_800);
+    sim.ResetOnRunway();
+    var all = Aerolume.Core.Cockpit.PanelControls.All;
+    Check(all.Count > 120, $"{all.Count} controls mapped");
+    Check(all.Select(c => c.Id).Distinct().Count() == all.Count, "control ids are unique");
+    Check(all.All(c => c.X0 >= 0 && c.Y0 >= 0 && c.X1 <= 1.0001f && c.Y1 <= 1.0001f && c.X1 > c.X0 && c.Y1 > c.Y0), "control areas lie inside their textures");
+    var hdg = Aerolume.Core.Cockpit.PanelControls.At("Autopilot.png", new Vector2(401 / 1024f, 66 / 128f));
+    Check(hdg?.Id == "mcp.hdg", $"heading knob found by texture position ({hdg?.Id})");
+    var before = sim.Autopilot.HeadingDeg;
+    Aerolume.Core.Cockpit.PanelControls.Tap(sim, hdg!, new Vector2(0.9f, 0.5f));
+    Check(sim.Autopilot.HeadingDeg == (before + 1) % 360, "tapping the right of the heading knob turns it +1");
+    var at = all.First(c => c.Id == "mcp.atArm");
+    Aerolume.Core.Cockpit.PanelControls.Tap(sim, at, new Vector2(0.5f, 0.5f));
+    Check(sim.Autopilot.AtArm, "A/T ARM switch arms the autothrottle");
+    var land = all.First(c => c.Id == "ovh.landFixL");
+    var fb = Aerolume.Core.Cockpit.PanelControls.Tap(sim, land, new Vector2(0.5f, 0.2f));
+    Check(fb.Simulated, $"landing light switch is wired ({fb.Text}, lights {sim.LandingLights})");
+    var ab = all.First(c => c.Id == "main.autobrake");
+    Aerolume.Core.Cockpit.PanelControls.Tap(sim, ab, new Vector2(0.9f, 0.5f));
+    Check(sim.Autobrake == 2, $"autobrake knob to 1 ({sim.Autobrake})");
+    var flap = all.First(c => c.Id == "ped.flapLever");
+    int f0 = sim.Model.Controls.FlapIndex;
+    Aerolume.Core.Cockpit.PanelControls.Tap(sim, flap, new Vector2(0.5f, 0.9f));
+    Check(sim.Model.Controls.FlapIndex == f0 + 1, "flap lever extends one detent");
+    var cosmetic = all.First(c => c.Id == "ovh.packL");
+    var fb2 = Aerolume.Core.Cockpit.PanelControls.Tap(sim, cosmetic, new Vector2(0.5f, 0.9f));
+    Check(!fb2.Simulated && Aerolume.Core.Cockpit.PanelControls.Position(sim, cosmetic) == 2, $"cosmetic switch keeps its position ({fb2.Text})");
+
+    // picker on a one-quad mesh textured with the MCP
+    var quad = new MeshData("mcp") { ExternalImage = 0 };
+    uint a0 = quad.Add(new Vector3(0, 1, 0), Vector3.UnitZ, new Vector2(0, 0), Vector4.One);
+    uint a1 = quad.Add(new Vector3(8, 1, 0), Vector3.UnitZ, new Vector2(1, 0), Vector4.One);
+    uint a2 = quad.Add(new Vector3(8, 0, 0), Vector3.UnitZ, new Vector2(1, 1), Vector4.One);
+    uint a3 = quad.Add(new Vector3(0, 0, 0), Vector3.UnitZ, new Vector2(0, 1), Vector4.One);
+    quad.Quad(a0, a1, a2, a3);
+    var picker = new Aerolume.Core.Cockpit.Picker(new[] { quad });
+    float px = 8 * 401 / 1024f, py = 1 - 66 / 128f;
+    var pick = picker.FindControl(new Vector3(px, py, 5), new Vector3(0, 0, -1), _ => "Autopilot.png", 3);
+    Check(pick?.control.Id == "mcp.hdg", $"ray pick finds the heading knob ({pick?.control.Id})");
+}
+
+{
+    Console.WriteLine("=== MCP readouts");
+    var sim = new SimSession(AircraftDefinition.B737_800);
+    sim.ResetOnRunway();
+    var ds = new Aerolume.Core.Avionics.DisplaySet();
+    sim.Autopilot.PressVs(sim);
+    ds.Update(sim, dt);
+    Check(ds[Aerolume.Core.Avionics.DisplayId.McpHdg].Positions.Count > 20, "MCP heading window draws digits");
+    Check(ds[Aerolume.Core.Avionics.DisplayId.LtVs].Positions.Count > 0, "V/S button light is on in V/S mode");
+    Check(ds[Aerolume.Core.Avionics.DisplayId.LtCmdA].Positions.Count == 0, "CMD A light is off");
+}
+
 Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED");
 return failures == 0 ? 0 : 1;

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Aerolume.Core.Cockpit;
 using Aerolume.Core.Sim;
 using Aerolume.iOS.Input;
 using Aerolume.iOS.Rendering;
@@ -66,6 +67,7 @@ sealed class GameViewController : UIViewController
 
         renderer = new Renderer(mtkView, sim);
         renderer.AfterUpdate = OnFrame;
+        HookSim();
         mtkView.Delegate = renderer;
         LoadSavedCockpit();
 
@@ -119,7 +121,7 @@ sealed class GameViewController : UIViewController
         info = new InfoBar("AIRSPEED kts", "GROUND SPD kts", "ALTITUDE ft MSL", "HEADING", "VERT SPEED fpm", "N1", "FLAPS", "G");
         View!.AddSubview(info);
 
-        throttle = new VerticalSlider("THR", centred: false) { Changed = v => sim.Model.Controls.Throttle = v };
+        throttle = new VerticalSlider("THR", centred: false) { Changed = v => { sim.Model.Controls.Throttle = v; sim.Autopilot.ThrustOverride(); } };
         throttle.Format = v => $"{v * 100:0}%";
         trim = new VerticalSlider("TRIM", centred: true) { Changed = v => sim.Model.Controls.Trim = v };
         trim.Format = v => $"{v * 100:+0;-0;0}";
@@ -132,7 +134,7 @@ sealed class GameViewController : UIViewController
 
         camBtn = new HudButton("CAMERA") { Tapped = CycleCamera };
         lightsBtn = new HudButton("LIGHTS") { Tapped = ShowLightsMenu };
-        apBtn = new HudButton("A/P") { Tapped = () => ShowToast("Autopilot is coming in the next build") };
+        apBtn = new HudButton("A/P") { Tapped = () => { sim.Autopilot.ToggleCmdA(sim); if (!sim.Autopilot.Engaged) return; ShowToast("CMD A · set modes on the MCP (cockpit view) or HDG/ALT hold"); } };
         menuBtn = new HudButton("MENU") { Tapped = ShowMenu };
         centreBtn = new HudButton("CENTER") { Tapped = () => { tilt.Calibrate(); ShowToast("Tilt centred"); } };
 
@@ -202,8 +204,14 @@ sealed class GameViewController : UIViewController
         var c = sim.Model.Controls;
         if (!screenshotMode)
         {
-            if (inputMode == InputMode.Tilt) { c.Pitch = tilt.Pitch; c.Roll = tilt.Roll; }
-            else { c.Pitch = stick.Y; c.Roll = stick.X; }
+            float ip = inputMode == InputMode.Tilt ? tilt.Pitch : stick.Y;
+            float ir = inputMode == InputMode.Tilt ? tilt.Roll : stick.X;
+            if (sim.Autopilot.Engaged)
+            {
+                // the autopilot flies; a firm input takes over (like overpowering the column)
+                if (MathF.Abs(ip) > 0.6f || MathF.Abs(ir) > 0.6f) sim.Autopilot.Disconnect(sim, "A/P DISCONNECT · pilot input");
+            }
+            else { c.Pitch = ip; c.Roll = ir; }
         }
         sim.Model.Controls = c;
         if (screenshotMode) ScreenshotAutopilot();
@@ -227,7 +235,9 @@ sealed class GameViewController : UIViewController
         parkBtn.SetState(c.ParkingBrake ? "SET" : "OFF", c.ParkingBrake ? Theme.Caution : Theme.Dim, c.ParkingBrake);
         camBtn.SetState(sim.Camera.ToString().ToUpperInvariant());
         lightsBtn.SetState(sim.LandingLights ? "LAND ON" : "LAND OFF", sim.LandingLights ? Theme.Active : Theme.Dim);
-        apBtn.SetState("OFF");
+        var ap = sim.Autopilot;
+        apBtn.SetState(ap.CmdA ? "CMD A" : ap.CmdB ? "CMD B" : "OFF", ap.Engaged ? Theme.Active : Theme.Dim, ap.Engaged);
+        if (ap.AtArm && ap.Thrust != ThrustMode.Armed) { throttle.Value = c.Throttle; throttle.Refresh(); }
         centreBtn.Hidden = inputMode != InputMode.Tilt;
         stick.Hidden = inputMode != InputMode.Joystick;
 
@@ -347,6 +357,7 @@ sealed class GameViewController : UIViewController
         sim = new SimSession(def) { Time = time };
         sim.ResetOnRunway();
         renderer = new Renderer(mtkView, sim) { AfterUpdate = OnFrame };
+        HookSim();
         renderer.SetCockpit(cockpitModel);
         mtkView.Delegate = renderer;
         SyncSliders();
@@ -415,8 +426,31 @@ sealed class GameViewController : UIViewController
     {
         var pan = new UIPanGestureRecognizer(g =>
         {
+            if (g.State == UIGestureRecognizerState.Began)
+            {
+                dragControl = null; dragAccum = 0;
+                var hit = PickControl(g.LocationInView(mtkView));
+                if (hit is { } h && h.control.Kind is ControlKind.Knob or ControlKind.Drag or ControlKind.Lever) dragControl = h.control;
+            }
             var d = g.TranslationInView(mtkView);
             g.SetTranslation(CGPoint.Empty, mtkView);
+            if (dragControl is { } dc)
+            {
+                // knobs turn with horizontal drags; levers and wheels move with vertical drags (up = forward / more)
+                float along = dc.Kind == ControlKind.Knob ? (float)d.X : -(float)d.Y;
+                if (dc.Id == "mcp.vsWheel") along = (float)d.Y;          // V/S wheel: rolling it down (toward DN) descends
+                dragAccum += along;
+                int steps = (int)(dragAccum / 14);
+                if (steps != 0)
+                {
+                    dragAccum -= steps * 14;
+                    if (dc.Id == "mcp.vsWheel") steps = -steps;
+                    var fb = PanelControls.Operate(sim, dc, steps);
+                    ShowControlFeedback(fb);
+                }
+                if (g.State is UIGestureRecognizerState.Ended or UIGestureRecognizerState.Cancelled) dragControl = null;
+                return;
+            }
             if (sim.Camera == CameraMode.Orbit)
             {
                 sim.OrbitYaw -= (float)d.X * 0.008f;
@@ -425,7 +459,7 @@ sealed class GameViewController : UIViewController
             else if (sim.Camera == CameraMode.Cockpit)
             {
                 sim.LookYaw = M.Clamp(sim.LookYaw - (float)d.X * 0.006f, -2.6f, 2.6f);
-                sim.LookPitch = M.Clamp(sim.LookPitch - (float)d.Y * 0.005f, -0.8f, 0.9f);
+                sim.LookPitch = M.Clamp(sim.LookPitch - (float)d.Y * 0.005f, -1.25f, 0.9f);
             }
         });
         var pinch = new UIPinchGestureRecognizer(g =>
@@ -436,8 +470,51 @@ sealed class GameViewController : UIViewController
             else sim.Zoom = M.Clamp(sim.Zoom * s, 0.6f, 8);
         });
         var doubleTap = new UITapGestureRecognizer(() => { sim.LookYaw = 0; sim.LookPitch = 0; sim.Zoom = 1; }) { NumberOfTapsRequired = 2 };
+        var tap = new UITapGestureRecognizer(g =>
+        {
+            var hit = PickControl(g.LocationInView(mtkView));
+            if (hit is not { } h) return;
+            ShowControlFeedback(PanelControls.Tap(sim, h.control, h.local));
+        });
+        tap.RequireGestureRecognizerToFail(doubleTap);
         mtkView.AddGestureRecognizer(pan);
         mtkView.AddGestureRecognizer(pinch);
         mtkView.AddGestureRecognizer(doubleTap);
+        mtkView.AddGestureRecognizer(tap);
+    }
+
+    // ------------------------------------------------------------ clickable cockpit
+
+    PanelControl? dragControl;
+    float dragAccum;
+    readonly UIImpactFeedbackGenerator haptic = new(UIImpactFeedbackStyle.Light);
+
+    void HookSim() => sim.Autopilot.Announce += msg => { if (!string.IsNullOrEmpty(msg)) ShowToast(msg); };
+
+    /// <summary>The imported-cockpit control under a screen point, if any (cockpit camera only).</summary>
+    (PanelControl control, Vector2 local)? PickControl(CGPoint p)
+    {
+        var model = renderer.Cockpit;
+        if (sim.Camera != CameraMode.Cockpit || model?.Picker == null) return null;
+        var size = mtkView.Bounds.Size;
+        if (size.Width < 1 || size.Height < 1) return null;
+        float nx = (float)(p.X / size.Width) * 2 - 1, ny = 1 - (float)(p.Y / size.Height) * 2;
+        Vector3 Unproject(float depth)
+        {
+            var v = Vector4.Transform(new Vector4(nx, ny, depth, 1), renderer.LastInvViewProj);
+            return new Vector3(v.X, v.Y, v.Z) / v.W;
+        }
+        var a = Unproject(1f);          // near plane (reverse-Z)
+        var b = Unproject(0.05f);       // a few metres out
+        if (!Matrix4x4.Invert(renderer.LastCockpitModel, out var inv)) return null;
+        var oa = Vector3.Transform(a, inv); var ob = Vector3.Transform(b, inv);
+        // 3 model units = 0.3 m: a knob standing proud of its panel still finds the panel texture behind it
+        return model.Picker.FindControl(oa, ob - oa, i => model.Meshes[i].ImageName, 3f);
+    }
+
+    void ShowControlFeedback(ControlFeedback fb)
+    {
+        haptic.ImpactOccurred();
+        ShowToast(fb.Simulated ? fb.Text : $"{fb.Text}  ·  not simulated yet");
     }
 }

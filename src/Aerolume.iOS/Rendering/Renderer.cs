@@ -62,6 +62,10 @@ sealed class Renderer : MTKViewDelegate
     }
     public GpuModel? Cockpit => importedCockpit;
 
+    /// <summary>Last frame's camera and imported-cockpit transforms, for picking cockpit controls.</summary>
+    public Matrix4x4 LastInvViewProj, LastCockpitModel;
+    public Vector3 LastEye;
+
     public Action<float>? AfterUpdate;   // called on the main thread each frame with dt
     public bool Paused;
 
@@ -209,6 +213,7 @@ sealed class Renderer : MTKViewDelegate
         var proj = new Matrix4x4(f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, 0, -1, 0, 0, NearPlane, 0);   // infinite reverse-Z
         var viewProj = viewM * proj;
         Matrix4x4.Invert(viewProj, out var invViewProj);
+        LastInvViewProj = invViewProj; LastEye = eye;
 
         var light = sim.CurrentLighting();
         var aircraftPos = sim.Model.Position;
@@ -304,6 +309,7 @@ sealed class Renderer : MTKViewDelegate
                 var a = sim.Aircraft;
                 var cockpitM = Matrix4x4.CreateTranslation(-a.CockpitModelEye) * Matrix4x4.CreateScale(a.CockpitModelScale)
                                * Matrix4x4.CreateTranslation(a.CockpitEye) * aircraftM;
+                LastCockpitModel = cockpitM;
                 foreach (var m in importedCockpit.Meshes) DrawMesh(enc, m, cockpitM, false, interior: true);
             }
             else

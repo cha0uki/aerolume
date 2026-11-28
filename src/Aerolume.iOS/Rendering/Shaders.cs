@@ -372,6 +372,12 @@ vertex BlitOut vs_blit(uint vid [[vertex_id]]) {
     BlitOut o; o.position = float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0); o.uv = uv; return o;
 }
 
+// same, for a sub-rectangle of the texture (x, y, width, height in uv) drawn into the current viewport
+vertex BlitOut vs_blit_rect(uint vid [[vertex_id]], constant float4& rect [[buffer(0)]]) {
+    float2 uv = float2((vid << 1) & 2, vid & 2);
+    BlitOut o; o.position = float4(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 0.0, 1.0); o.uv = rect.xy + uv * rect.zw; return o;
+}
+
 // copies a cockpit texture with alpha 0 (not self-lit) as the base the live displays are drawn over
 fragment float4 fs_blit_base(BlitOut in [[stage_in]], texture2d<float> tex [[texture(0)]], sampler s [[sampler(0)]]) {
     return float4(tex.sample(s, in.uv).rgb, 0.0);

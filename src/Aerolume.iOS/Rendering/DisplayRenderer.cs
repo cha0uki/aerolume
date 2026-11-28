@@ -29,7 +29,7 @@ sealed class DisplayRenderer
     const int RingSize = 3;
 
     readonly IMTLDevice device;
-    readonly IMTLRenderPipelineState displayPipeline, basePipeline;
+    readonly IMTLRenderPipelineState displayPipeline, basePipeline, baseRectPipeline;
     readonly IMTLSamplerState linear;
     readonly IMTLBuffer?[] ring = new IMTLBuffer?[RingSize];
     int frame;
@@ -39,7 +39,7 @@ sealed class DisplayRenderer
 
     sealed class Composite
     {
-        public required IMTLTexture Live;
+        public required IMTLTexture Live, Original;
         public required DisplayRegion[] Regions;
     }
     readonly List<Composite> composites = new();
@@ -65,6 +65,7 @@ sealed class DisplayRenderer
         }
         displayPipeline = Make("vs_display", "fs_display", true);
         basePipeline = Make("vs_blit", "fs_blit_base", false);
+        baseRectPipeline = Make("vs_blit_rect", "fs_blit_base", false);
         linear = device.CreateSamplerState(new MTLSamplerDescriptor
         {
             MinFilter = MTLSamplerMinMagFilter.Linear, MagFilter = MTLSamplerMinMagFilter.Linear,
@@ -82,13 +83,6 @@ sealed class DisplayRenderer
         d.StorageMode = MTLStorageMode.Private;
         return device.CreateTexture(d)!;
     }
-
-    Canvas CanvasOf(DisplayId id) => id switch
-    {
-        DisplayId.Pfd => Set.PfdCanvas,
-        DisplayId.Eicas => Set.EicasCanvas,
-        _ => Set.IsfdCanvas,
-    };
 
     /// <summary>
     /// For an imported cockpit texture whose file name has known display areas, returns a live copy
@@ -114,7 +108,7 @@ sealed class DisplayRenderer
         blit.GenerateMipmapsForTexture(live);
         blit.EndEncoding();
         cb.Commit();
-        composites.Add(new Composite { Live = live, Regions = regions.ToArray() });
+        composites.Add(new Composite { Live = live, Original = original, Regions = regions.ToArray() });
         return live;
     }
 
@@ -124,11 +118,11 @@ sealed class DisplayRenderer
     public unsafe void Encode(IMTLCommandBuffer cb, SimSession sim, float dt, bool builtInScreens)
     {
         Set.Update(sim, dt);
-        var canvases = new[] { Set.PfdCanvas, Set.EicasCanvas, Set.IsfdCanvas };
+        int count = (int)DisplayId.Count;
 
-        // Upload all three canvases (plus a black quad) into this frame's ring buffer.
+        // Upload every canvas (plus a background quad) into this frame's ring buffer.
         int total = 6;
-        foreach (var c in canvases) total += c.Positions.Count;
+        for (int k = 0; k < count; k++) total += Set[(DisplayId)k].Positions.Count;
         int slot = frame++ % RingSize;
         nuint bytes = (nuint)(total * DisplayVertex.Stride);
         if (ring[slot] == null || ring[slot]!.Length < bytes)
@@ -138,20 +132,22 @@ sealed class DisplayRenderer
         var black = Canvas.Background;
         Vector2[] quad = { new(0, 0), new(1, 0), new(1, 1), new(0, 0), new(1, 1), new(0, 1) };
         for (int i = 0; i < 6; i++) dst[i] = new DisplayVertex { Pos = quad[i], Color = black };
-        var offsets = new int[3];
+        var offsets = new int[count];
         int o = 6;
-        for (int k = 0; k < 3; k++)
+        for (int k = 0; k < count; k++)
         {
             offsets[k] = o;
-            var pos = canvases[k].Positions; var col = canvases[k].Colors;
+            var cv = Set[(DisplayId)k];
+            var pos = cv.Positions; var col = cv.Colors;
             for (int i = 0; i < pos.Count; i++) dst[o++] = new DisplayVertex { Pos = pos[i], Color = col[i] };
         }
 
         void DrawCanvas(IMTLRenderCommandEncoder enc, int k)
         {
-            var c = canvases[k];
+            var c = Set[(DisplayId)k];
             if (c.Positions.Count == 0 || c.Width <= 0 || c.Height <= 0) return;
             var size = new Vector2(c.Width, c.Height);
+            enc.SetRenderPipelineState(displayPipeline);
             enc.SetVertexBuffer(buf, (nuint)(offsets[k] * DisplayVertex.Stride), 0);
             enc.SetVertexBytes((IntPtr)(&size), 8, 1);
             enc.DrawPrimitives(MTLPrimitiveType.Triangle, 0, (nuint)c.Positions.Count);
@@ -159,6 +155,7 @@ sealed class DisplayRenderer
         void DrawBlack(IMTLRenderCommandEncoder enc)
         {
             var one = Vector2.One;
+            enc.SetRenderPipelineState(displayPipeline);
             enc.SetVertexBuffer(buf, 0, 0);
             enc.SetVertexBytes((IntPtr)(&one), 8, 1);
             enc.DrawPrimitives(MTLPrimitiveType.Triangle, 0, 6);
@@ -168,7 +165,7 @@ sealed class DisplayRenderer
         var mip = new List<IMTLTexture>();
         if (builtInScreens)
         {
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < Screens.Length; k++)
             {
                 var tex = Screens[k];
                 var rp = MTLRenderPassDescriptor.CreateRenderPassDescriptor();
@@ -178,8 +175,7 @@ sealed class DisplayRenderer
                 rp.ColorAttachments[0].ClearColor = new MTLClearColor(Math.Pow(bg.X, 2.2), Math.Pow(bg.Y, 2.2), Math.Pow(bg.Z, 2.2), 1);
                 rp.ColorAttachments[0].StoreAction = MTLStoreAction.Store;
                 var enc = cb.CreateRenderCommandEncoder(rp)!;
-                enc.SetRenderPipelineState(displayPipeline);
-                var c = canvases[k];
+                var c = Set[(DisplayId)k];
                 var (fx, fy, fw, fh) = CockpitDisplayLayout.Fit(0, 0, tex.Width, tex.Height, c.Height > 0 ? c.Width / c.Height : 1);
                 enc.SetViewport(Viewport(fx, fy, fw, fh));
                 DrawCanvas(enc, k);
@@ -196,13 +192,24 @@ sealed class DisplayRenderer
             rp.ColorAttachments[0].LoadAction = MTLLoadAction.Load;
             rp.ColorAttachments[0].StoreAction = MTLStoreAction.Store;
             var enc = cb.CreateRenderCommandEncoder(rp)!;
-            enc.SetRenderPipelineState(displayPipeline);
             foreach (var r in comp.Regions)
             {
                 float bx = r.X0 * W, by = r.Y0 * H, bw = (r.X1 - r.X0) * W, bh = (r.Y1 - r.Y0) * H;
                 enc.SetViewport(Viewport(bx, by, bw, bh));
+                if (r.Overlay)
+                {
+                    // restore the painted texture under the light, then draw the light (if on) on top
+                    var rect = new Vector4(r.X0, r.Y0, r.X1 - r.X0, r.Y1 - r.Y0);
+                    enc.SetRenderPipelineState(baseRectPipeline);
+                    enc.SetVertexBytes((IntPtr)(&rect), 16, 0);
+                    enc.SetFragmentTexture(comp.Original, 0);
+                    enc.SetFragmentSamplerState(linear, 0);
+                    enc.DrawPrimitives(MTLPrimitiveType.Triangle, 0, 3);
+                    DrawCanvas(enc, (int)r.Display);
+                    continue;
+                }
                 DrawBlack(enc);
-                var c = canvases[(int)r.Display];
+                var c = Set[r.Display];
                 var (fx, fy, fw, fh) = CockpitDisplayLayout.Fit(bx, by, bw, bh, c.Height > 0 ? c.Width / c.Height : 1);
                 enc.SetViewport(Viewport(fx, fy, fw, fh));
                 DrawCanvas(enc, (int)r.Display);
