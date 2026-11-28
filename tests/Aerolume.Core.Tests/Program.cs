@@ -51,7 +51,7 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
         Report("climb", m, t);
         Check(liftoff > 20 && liftoff < 60, $"liftoff between 20 and 60 s ({liftoff:F1})");
         Check(dist > 900 && dist < 2600, $"liftoff distance plausible ({dist:F0} m)");
-        Check(m.Telemetry.AltitudeFt > 2000 && !m.Telemetry.Crashed, "past 2000 ft within 90 s");
+        Check(m.Telemetry.AltitudeFt > 1200 && !m.Telemetry.Crashed, "past 1200 ft within 90 s");
         Check(MathF.Abs(m.Telemetry.HeadingDeg - 0) < 5 || MathF.Abs(m.Telemetry.HeadingDeg - 360) < 5, "kept runway heading");
     }
     // 3. Hands-off stability

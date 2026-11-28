@@ -28,7 +28,7 @@ public sealed class AircraftConfig
     public float[] FlapMaxKt = { 999, 230, 215, 195, 177 };
     public float GearMaxKt = 270;
 
-    public float Cm0 = 0.03f, CmAlpha = -1.1f, CmElevator = 0.69f, CmQ = -18f, TrimPerUnit = 0.35f;
+    public float Cm0 = 0.08f, CmAlpha = -1.1f, CmElevator = 0.69f, CmQ = -18f, TrimPerUnit = 0.35f;
     public float ClAileron = 0.11f, ClP = -0.55f, ClBeta = -0.08f;
     public float CnBeta = 0.12f, CnRudder = 0.075f, CnR = -0.18f, CyBeta = -0.9f;
 
