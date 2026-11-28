@@ -14,7 +14,7 @@ public struct Vertex
     public const int Stride = 48;
 }
 
-public enum TextureId { None = 0, Asphalt = 1, Grass = 2, Livery = 3, Concrete = 4 }
+public enum TextureId { None = 0, Asphalt = 1, Grass = 2, Livery = 3, Concrete = 4, External = 5 }
 
 /// <summary>CPU-side triangle mesh. Renderers upload Vertices/Indices as-is.</summary>
 public sealed class MeshData
@@ -27,6 +27,9 @@ public sealed class MeshData
     public Vector3 Emissive = Vector3.Zero;
     public bool CastsShadow;
     public bool Decal;                 // drawn with depth bias over coplanar ground
+    public Vector4 BaseColor = Vector4.One;   // imported models: linear base colour factor
+    public int ExternalImage = -1;            // imported models: index into the scene's image list
+    public bool Transparent;                  // imported glass / blended materials (not drawn yet)
     public string Name = "";
 
     public MeshData(string name = "") => Name = name;

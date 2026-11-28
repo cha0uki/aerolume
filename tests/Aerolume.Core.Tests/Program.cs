@@ -14,7 +14,7 @@ void Report(string label, FlightModel m, float t)
 }
 const float dt = 1f / 60f;
 
-foreach (var def in new[] { AircraftDefinition.B787_8, AircraftDefinition.AL220 })
+foreach (var def in new[] { AircraftDefinition.B737_800, AircraftDefinition.B787_8, AircraftDefinition.AL220 })
 foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
 {
     Console.WriteLine($"=== {def.DisplayName}, control law: {law}");
@@ -101,8 +101,9 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     Console.WriteLine("=== meshes");
     var plane = DreamlinerBuilder.Build();
     var small = AircraftMeshBuilder.Build();
+    var b737 = Boeing737Builder.Build();
     var world = WorldMeshBuilder.Build();
-    foreach (var mesh in new[] { plane.Fuselage, plane.Airframe, plane.Gear, plane.Cockpit, small.Fuselage, small.Airframe }.Concat(world.Meshes))
+    foreach (var mesh in new[] { plane.Fuselage, plane.Airframe, plane.Gear, plane.Cockpit, small.Fuselage, small.Airframe, b737.Fuselage, b737.Airframe, b737.Gear }.Concat(world.Meshes))
     {
         bool finite = mesh.Vertices.All(v => float.IsFinite(v.Position.X + v.Position.Y + v.Position.Z + v.Normal.X + v.Normal.Y + v.Normal.Z));
         bool inRange = mesh.Indices.All(i => i < mesh.Vertices.Count) && mesh.Indices.Count % 3 == 0;
@@ -110,6 +111,31 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     }
     Check(plane.Livery.Width == 4096 && small.Livery.Width == 2048 && world.Textures.Count == 3, "textures generated");
     Check(Airport.Lamps().Count > 200, $"airport lamps: {Airport.Lamps().Count}");
+}
+
+{
+    Console.WriteLine("=== glTF loader");
+    var dir = Path.Combine(Path.GetTempPath(), "aerolume-gltf-test"); Directory.CreateDirectory(dir);
+    var floats = new float[] { 0, 0, 0, 1, 0, 0, 0, 1, 0 };
+    var idx = new ushort[] { 0, 1, 2, 0 };
+    var bin = new byte[36 + 8];
+    Buffer.BlockCopy(floats, 0, bin, 0, 36); Buffer.BlockCopy(idx, 0, bin, 36, 8);
+    File.WriteAllBytes(Path.Combine(dir, "t.bin"), bin);
+    File.WriteAllText(Path.Combine(dir, "t.gltf"), """
+{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
+ "nodes":[{"mesh":0,"translation":[10,0,0],"scale":[2,2,2]}],
+ "meshes":[{"primitives":[{"attributes":{"POSITION":0},"indices":1,"material":0}]}],
+ "materials":[{"pbrMetallicRoughness":{"baseColorFactor":[0.25,0.5,1,1]}}],
+ "buffers":[{"uri":"t.bin","byteLength":44}],
+ "bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":36},{"buffer":0,"byteOffset":36,"byteLength":6}],
+ "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},
+              {"bufferView":1,"componentType":5123,"count":3,"type":"SCALAR"}]}
+""");
+    var sc = GltfLoader.Load(Path.Combine(dir, "t.gltf"));
+    var v = sc.Meshes[0].Vertices;
+    Check(sc.Meshes.Count == 1 && sc.TriangleCount == 1, "glTF: one merged mesh, one triangle");
+    Check(MathF.Abs(v[1].Position.X - 12) < 1e-4f && MathF.Abs(v[2].Position.Y - 2) < 1e-4f, "glTF: node scale + translation applied");
+    Check(MathF.Abs(v[0].Color.X - 0.5f) < 1e-3f, "glTF: base colour stored for the shader's sRGB convention");
 }
 
 Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED");

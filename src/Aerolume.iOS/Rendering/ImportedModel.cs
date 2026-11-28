@@ -1,0 +1,113 @@
+using System.IO.Compression;
+using Aerolume.Core.Meshes;
+using CoreGraphics;
+using Foundation;
+using Metal;
+using UIKit;
+
+namespace Aerolume.iOS.Rendering;
+
+/// <summary>
+/// User-imported 3D content (e.g. a flight deck) stored in the app's Documents folder.
+/// Nothing here ships in the app bundle or the public repo; the user brings the files in via the Files app.
+/// </summary>
+static class ImportedContent
+{
+    public static string Root => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Imported");
+    public static string CockpitDir => Path.Combine(Root, "Cockpit");
+
+    /// <summary>Copies a picked .zip / .glb / .gltf into Documents/Imported/Cockpit, replacing any previous one.</summary>
+    public static string? ImportCockpit(NSUrl picked)
+    {
+        bool scoped = picked.StartAccessingSecurityScopedResource();
+        try
+        {
+            if (Directory.Exists(CockpitDir)) Directory.Delete(CockpitDir, true);
+            Directory.CreateDirectory(CockpitDir);
+            string src = picked.Path!;
+            string ext = Path.GetExtension(src).ToLowerInvariant();
+            if (ext == ".zip")
+            {
+                using var zip = ZipFile.OpenRead(src);
+                string rootFull = Path.GetFullPath(CockpitDir) + Path.DirectorySeparatorChar;
+                foreach (var e in zip.Entries)
+                {
+                    var dest = Path.GetFullPath(Path.Combine(CockpitDir, e.FullName));
+                    if (!dest.StartsWith(rootFull, StringComparison.Ordinal)) continue;     // no path traversal
+                    if (string.IsNullOrEmpty(e.Name)) { Directory.CreateDirectory(dest); continue; }
+                    Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
+                    e.ExtractToFile(dest, true);
+                }
+            }
+            else if (Directory.Exists(src))
+                CopyDir(src, CockpitDir);
+            else
+                File.Copy(src, Path.Combine(CockpitDir, Path.GetFileName(src)), true);
+            return FindModel(CockpitDir);
+        }
+        finally { if (scoped) picked.StopAccessingSecurityScopedResource(); }
+    }
+
+    static void CopyDir(string from, string to)
+    {
+        foreach (var d in Directory.GetDirectories(from, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(d.Replace(from, to));
+        foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            File.Copy(f, f.Replace(from, to), true);
+    }
+
+    public static string? FindModel(string dir) =>
+        Directory.Exists(dir)
+            ? Directory.GetFiles(dir, "*.gl*", SearchOption.AllDirectories).FirstOrDefault(f => f.EndsWith(".gltf") || f.EndsWith(".glb"))
+            : null;
+
+    public static string? ExistingCockpit => FindModel(CockpitDir);
+}
+
+/// <summary>An imported glTF scene uploaded to the GPU.</summary>
+sealed class GpuModel
+{
+    public readonly List<GpuMesh> Meshes = new();
+    public int Triangles;
+
+    public static GpuModel Load(IMTLDevice device, IMTLCommandQueue queue, string path)
+    {
+        var scene = GltfLoader.Load(path);
+        var model = new GpuModel { Triangles = scene.TriangleCount };
+        var textures = new Dictionary<int, IMTLTexture?>();
+        foreach (var m in scene.Meshes)
+        {
+            if (m.Transparent) continue;                       // glass: leave the windows clear for now
+            var g = GpuMesh.Upload(device, m);
+            if (m.ExternalImage >= 0)
+            {
+                if (!textures.TryGetValue(m.ExternalImage, out var tex))
+                {
+                    tex = Decode(device, queue, scene.Images[m.ExternalImage]);
+                    textures[m.ExternalImage] = tex;
+                }
+                g.Texture = tex;
+            }
+            model.Meshes.Add(g);
+        }
+        return model;
+    }
+
+    /// <summary>Decodes JPEG/PNG bytes with UIKit into RGBA, capped at 2048 px for memory.</summary>
+    static IMTLTexture? Decode(IMTLDevice device, IMTLCommandQueue queue, byte[] bytes)
+    {
+        if (bytes.Length == 0) return null;
+        using var data = NSData.FromArray(bytes);
+        using var ui = UIImage.LoadFromData(data);
+        var cg = ui?.CGImage;
+        if (cg == null) return null;
+        int w = (int)cg.Width, h = (int)cg.Height;
+        float k = Math.Min(1f, 2048f / Math.Max(w, h));
+        w = Math.Max(1, (int)(w * k)); h = Math.Max(1, (int)(h * k));
+        var img = new Image(w, h);
+        using (var cs = CGColorSpace.CreateDeviceRGB())
+        using (var ctx = new CGBitmapContext(img.Rgba, w, h, 8, w * 4, cs, CGImageAlphaInfo.PremultipliedLast))
+            ctx.DrawImage(new CGRect(0, 0, w, h), cg);
+        return TextureLoader.Create(device, queue, img, srgb: true);
+    }
+}

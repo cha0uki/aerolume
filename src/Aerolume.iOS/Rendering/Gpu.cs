@@ -36,6 +36,7 @@ sealed class GpuMesh
     public IMTLBuffer Indices = null!;
     public nuint IndexCount;
     public MeshData Source = null!;
+    public IMTLTexture? Texture;      // imported models: their own base-colour texture
 
     public static unsafe GpuMesh Upload(IMTLDevice device, MeshData mesh)
     {
@@ -52,9 +53,9 @@ sealed class GpuMesh
 
 static class TextureLoader
 {
-    public static unsafe IMTLTexture Create(IMTLDevice device, IMTLCommandQueue queue, Image img)
+    public static unsafe IMTLTexture Create(IMTLDevice device, IMTLCommandQueue queue, Image img, bool srgb = false)
     {
-        var desc = MTLTextureDescriptor.CreateTexture2DDescriptor(MTLPixelFormat.RGBA8Unorm, (nuint)img.Width, (nuint)img.Height, true);
+        var desc = MTLTextureDescriptor.CreateTexture2DDescriptor(srgb ? MTLPixelFormat.RGBA8Unorm_sRGB : MTLPixelFormat.RGBA8Unorm, (nuint)img.Width, (nuint)img.Height, true);
         desc.Usage = MTLTextureUsage.ShaderRead;
         var tex = device.CreateTexture(desc)!;
         fixed (byte* p = img.Rgba)

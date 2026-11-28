@@ -37,6 +37,12 @@ sealed class Renderer : MTKViewDelegate
     float gearPosition = 1;
     float wingFlex;
 
+    GpuModel? importedCockpit;
+    public IMTLDevice Device => device;
+    public IMTLCommandQueue Queue => queue;
+    public void SetCockpit(GpuModel? model) => importedCockpit = model;
+    public GpuModel? Cockpit => importedCockpit;
+
     public Action<float>? AfterUpdate;   // called on the main thread each frame with dt
     public bool Paused;
 
@@ -262,7 +268,17 @@ sealed class Renderer : MTKViewDelegate
         if (!interior) DrawMesh(enc, fuselage, aircraftM, shadows);
         DrawMesh(enc, airframe, aircraftM, shadows, wingFlex);
         if (showGear && !interior) DrawMesh(enc, gear, gearM, shadows);
-        if (interior) DrawMesh(enc, cockpit, aircraftM, false);
+        if (interior)
+        {
+            if (importedCockpit != null)
+            {
+                var a = sim.Aircraft;
+                var cockpitM = Matrix4x4.CreateTranslation(-a.CockpitModelEye) * Matrix4x4.CreateScale(a.CockpitModelScale)
+                               * Matrix4x4.CreateTranslation(a.CockpitEye) * aircraftM;
+                foreach (var m in importedCockpit.Meshes) DrawMesh(enc, m, cockpitM, false);
+            }
+            else DrawMesh(enc, cockpit, aircraftM, false);
+        }
 
         // cloud layer (premultiplied alpha, depth-tested against terrain and aircraft)
         if (light.CloudCover > 0.01f)
@@ -300,12 +316,13 @@ sealed class Renderer : MTKViewDelegate
             Model = model,
             Tint = Vector4.One,
             Emissive = new Vector4(src.Emissive, 0),
-            Material = new Vector4(src.Specular, Math.Clamp(MathF.Log2(MathF.Max(src.Shininess, 1)) / 7f, 0, 0.95f), src.Texture == TextureId.None ? 0 : 1, receiveShadow ? 1 : 0),
+            Material = new Vector4(src.Specular, Math.Clamp(MathF.Log2(MathF.Max(src.Shininess, 1)) / 7f, 0, 0.95f), src.Texture == TextureId.None && mesh.Texture == null ? 0 : 1, receiveShadow ? 1 : 0),
             Extra = new Vector4(flex, plane.WingRootX, plane.WingTipX, src.Name == "terrain" ? 1 : 0),
         };
         enc.SetVertexBytes((IntPtr)(&ou), (nuint)sizeof(ObjectUniforms), 2);
         enc.SetFragmentBytes((IntPtr)(&ou), (nuint)sizeof(ObjectUniforms), 2);
-        enc.SetFragmentTexture(src.Texture != TextureId.None && textures.TryGetValue(src.Texture, out var t) ? t : whiteTexture, 0);
+        IMTLTexture tex = mesh.Texture ?? (src.Texture != TextureId.None && textures.TryGetValue(src.Texture, out var t) ? t : whiteTexture);
+        enc.SetFragmentTexture(tex, 0);
         enc.SetVertexBuffer(mesh.Vertices, 0, 0);
         enc.DrawIndexedPrimitives(MTLPrimitiveType.Triangle, mesh.IndexCount, MTLIndexType.UInt32, mesh.Indices, 0);
     }

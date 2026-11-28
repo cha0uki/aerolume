@@ -18,7 +18,14 @@ public sealed class AircraftDefinition
 
     public static readonly AircraftDefinition B787_8 = Boeing787();
     public static readonly AircraftDefinition AL220 = Generic();
-    public static AircraftDefinition Default => B787_8;
+    public static readonly AircraftDefinition B737_800 = Boeing737();
+    public static AircraftDefinition Default => B737_800;
+    public static readonly AircraftDefinition[] All = { B737_800, B787_8 };
+    public static AircraftDefinition ById(string? id) => All.FirstOrDefault(a => a.Id == id) ?? Default;
+
+    /// <summary>Optional imported flight deck: maps model units to body metres (eye point and scale).</summary>
+    public Vector3 CockpitModelEye = new(-7.0f, -0.6f, -9.6f);
+    public float CockpitModelScale = 0.1f;
 
     static AircraftDefinition Boeing787()
     {
@@ -65,6 +72,54 @@ public sealed class AircraftDefinition
             LandingLights = new[] { new Vector3(-4.3f, -2.5f, -8.8f), new Vector3(4.3f, -2.5f, -8.8f) },
             TaxiLight = new(0, -3.7f, -21.7f),
             ChaseDistance = 78, ChaseHeight = 17, OrbitDistance = 95, ShadowExtent = 120, GearRetractLift = 2.4f,
+        };
+    }
+
+    static AircraftDefinition Boeing737()
+    {
+        // 737-800 published figures: length 39.5 m, span 35.8 m (blended winglets), wing area 124.6 m²,
+        // fuselage 3.76 m wide, MTOW 79 t, two CFM56-7B (~121 kN each). Typical medium load below.
+        var c = new AircraftConfig
+        {
+            Name = "737-800",
+            RotateKt = 145, ApproachKt = 145, ApproachThrottle = 0.50f,
+            EmptyMass = 41_400, FuelMass = 11_000, PayloadMass = 14_500,
+            Inertia = new Vector3(3.8e6f, 6.3e6f, 2.7e6f),
+            WingArea = 124.6f, WingSpan = 35.8f, MeanChord = 3.96f,
+            MaxThrust = 2 * 121_000, SpoolRate = 0.45f,
+            Cl0 = 0.22f, ClAlpha = 5.3f, StallAlpha = 0.255f,
+            Cd0 = 0.0205f, InducedK = 0.043f, GearCd = 0.018f,
+            FlapLabels = new[] { "UP", "1", "2", "5", "10", "15", "25", "30", "40" },
+            FlapCl = new[] { 0f, 0.12f, 0.20f, 0.32f, 0.45f, 0.58f, 0.76f, 0.92f, 1.06f },
+            FlapCd = new[] { 0f, 0.004f, 0.007f, 0.012f, 0.020f, 0.028f, 0.042f, 0.055f, 0.072f },
+            FlapStallDelta = new[] { 0f, -0.004f, -0.008f, -0.012f, -0.018f, -0.024f, -0.03f, -0.035f, -0.04f },
+            FlapCm = new[] { 0f, -0.01f, -0.015f, -0.025f, -0.035f, -0.045f, -0.06f, -0.07f, -0.08f },
+            FlapMaxKt = new[] { 999f, 250, 250, 250, 210, 200, 190, 175, 162 },
+            GearMaxKt = 270,
+            Gear = new GearLeg[]
+            {
+                new(new Vector3(0, -3.35f, -14.6f), 5.0e5f, 9.0e4f, true, false),
+                new(new Vector3(-2.86f, -3.40f, 1.0f), 1.7e6f, 2.5e5f, false, true),
+                new(new Vector3(2.86f, -3.40f, 1.0f), 1.7e6f, 2.5e5f, false, true),
+            },
+            StructurePoints = new Vector3[]
+            {
+                new(0, -2.0f, -18.3f), new(0, 0.3f, 20.4f), new(-4.9f, -2.95f, -6f), new(4.9f, -2.95f, -6f),
+                new(-17.9f, 1.2f, 7.5f), new(17.9f, 1.2f, 7.5f),
+            },
+            MaxSteerAngle = 1.2f,
+        };
+        return new AircraftDefinition
+        {
+            Id = "b738", DisplayName = "737-800", Config = c,
+            BuildModel = Boeing737Builder.Build,
+            CockpitEye = new Vector3(-0.53f, 0.95f, -15.9f),
+            NavLeft = new(-17.25f, -0.55f, 5.2f), NavRight = new(17.25f, -0.55f, 5.2f), TailLight = new(0, 0.6f, 20.9f),
+            BeaconTop = new(0, 2.05f, -2.0f), BeaconBottom = new(0, -2.05f, 2.0f),
+            StrobeLeft = new(-17.3f, -0.55f, 5.7f), StrobeRight = new(17.3f, -0.55f, 5.7f),
+            LandingLights = new[] { new Vector3(-2.6f, -1.6f, -5.5f), new Vector3(2.6f, -1.6f, -5.5f) },
+            TaxiLight = new(0, -2.4f, -14.7f),
+            ChaseDistance = 52, ChaseHeight = 11, OrbitDistance = 62, ShadowExtent = 72, GearRetractLift = 1.5f,
         };
     }
 

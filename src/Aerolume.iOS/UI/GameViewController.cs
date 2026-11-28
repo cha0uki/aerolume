@@ -15,7 +15,7 @@ enum InputMode { Tilt, Joystick }
 /// <summary>Hosts the Metal view and the flight HUD; routes inputs into the simulation.</summary>
 sealed class GameViewController : UIViewController
 {
-    readonly SimSession sim = new();
+    SimSession sim = new(AircraftDefinition.ById(NSUserDefaults.StandardUserDefaults.StringForKey("aircraft")));
     readonly TiltInput tilt = new();
     MTKView mtkView = null!;
     Renderer renderer = null!;
@@ -67,6 +67,7 @@ sealed class GameViewController : UIViewController
         renderer = new Renderer(mtkView, sim);
         renderer.AfterUpdate = OnFrame;
         mtkView.Delegate = renderer;
+        LoadSavedCockpit();
 
         BuildHud();
         AddGestures();
@@ -95,6 +96,7 @@ sealed class GameViewController : UIViewController
     {
         var args = NSProcessInfo.ProcessInfo.Arguments;
         string? Arg(string key) { int i = Array.IndexOf(args, key); return i >= 0 && i + 1 < args.Length ? args[i + 1] : null; }
+        if (Arg("-aircraft") is { } ac) sim = new SimSession(AircraftDefinition.ById(ac));
         var scenario = Arg("-scenario");
         if (scenario == null) return;
         screenshotMode = true;
@@ -299,6 +301,16 @@ sealed class GameViewController : UIViewController
         a.AddAction(UIAlertAction.Create($"Invert pitch: {(tilt.InvertPitch ? "On" : "Off")}", UIAlertActionStyle.Default, _ => tilt.InvertPitch = !tilt.InvertPitch));
         a.AddAction(UIAlertAction.Create($"Tilt sensitivity: {tilt.Sensitivity:0.0}×", UIAlertActionStyle.Default,
             _ => tilt.Sensitivity = tilt.Sensitivity >= 1.6f ? 0.6f : tilt.Sensitivity + 0.2f));
+        foreach (var def in AircraftDefinition.All)
+            a.AddAction(UIAlertAction.Create($"{(sim.Aircraft == def ? "✓ " : "   ")}Aircraft: {def.DisplayName}", UIAlertActionStyle.Default, _ => SwitchAircraft(def)));
+        a.AddAction(UIAlertAction.Create(renderer.Cockpit != null ? $"Replace imported cockpit ({renderer.Cockpit.Triangles / 1000}k tris)" : "Import cockpit (.zip / .glb from Files)",
+            UIAlertActionStyle.Default, _ => PickCockpit()));
+        if (renderer.Cockpit != null)
+            a.AddAction(UIAlertAction.Create("Remove imported cockpit", UIAlertActionStyle.Destructive, _ =>
+            {
+                renderer.SetCockpit(null);
+                try { Directory.Delete(ImportedContent.CockpitDir, true); } catch { }
+            }));
         a.AddAction(UIAlertAction.Create("Close", UIAlertActionStyle.Cancel, null));
         Present(a, menuBtn);
     }
@@ -320,6 +332,76 @@ sealed class GameViewController : UIViewController
         inputMode = mode;
         if (mode == InputMode.Tilt && tilt.Available && !screenshotMode) { tilt.Start(); tilt.Calibrate(); }
         else tilt.Stop();
+    }
+
+    // ------------------------------------------------------------ aircraft and imported content
+
+    void SwitchAircraft(AircraftDefinition def)
+    {
+        if (def == sim.Aircraft) return;
+        NSUserDefaults.StandardUserDefaults.SetString(def.Id, "aircraft");
+        var cockpitModel = renderer.Cockpit;
+        var time = sim.Time;
+        sim = new SimSession(def) { Time = time };
+        sim.ResetOnRunway();
+        renderer = new Renderer(mtkView, sim) { AfterUpdate = OnFrame };
+        renderer.SetCockpit(cockpitModel);
+        mtkView.Delegate = renderer;
+        SyncSliders();
+        ShowToast($"{def.DisplayName} ready on runway 36");
+    }
+
+    void LoadSavedCockpit()
+    {
+        var path = ImportedContent.ExistingCockpit;
+        if (path == null) return;
+        LoadCockpitAsync(path, announce: false);
+    }
+
+    void LoadCockpitAsync(string path, bool announce)
+    {
+        var dev = renderer.Device; var q = renderer.Queue;
+        if (announce) ShowToast("Loading cockpit…");
+        Task.Run(() =>
+        {
+            try
+            {
+                var model = GpuModel.Load(dev, q, path);
+                InvokeOnMainThread(() =>
+                {
+                    renderer.SetCockpit(model);
+                    if (announce) { ShowToast($"Cockpit loaded · {model.Triangles / 1000}k triangles"); sim.Camera = CameraMode.Cockpit; }
+                });
+            }
+            catch (Exception e)
+            {
+                InvokeOnMainThread(() => ShowToast("Cockpit import failed: " + e.Message));
+            }
+        });
+    }
+
+    void PickCockpit()
+    {
+        var types = new[] { UniformTypeIdentifiers.UTTypes.Zip, UniformTypeIdentifiers.UTTypes.Folder,
+                            UniformTypeIdentifiers.UTType.CreateFromExtension("glb")!, UniformTypeIdentifiers.UTType.CreateFromExtension("gltf")! };
+        var picker = new UIDocumentPickerViewController(types, asCopy: false) { AllowsMultipleSelection = false };
+        picker.DidPickDocumentAtUrls += (_, e) =>
+        {
+            var url = e.Urls.FirstOrDefault();
+            if (url == null) return;
+            ShowToast("Importing…");
+            Task.Run(() =>
+            {
+                string? path = null; string? error = null;
+                try { path = ImportedContent.ImportCockpit(url); } catch (Exception ex) { error = ex.Message; }
+                InvokeOnMainThread(() =>
+                {
+                    if (path != null) LoadCockpitAsync(path, announce: true);
+                    else ShowToast(error ?? "No .gltf or .glb found in that file");
+                });
+            });
+        };
+        PresentViewController(picker, true, null);
     }
 
     // ------------------------------------------------------------ camera gestures
