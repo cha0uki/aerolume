@@ -117,12 +117,12 @@ public static class AmbientOcclusion
     }
 
     /// <summary>
-    /// Untextured near-black shell parts (posts, glareshield, consoles) are lifted to a dark warm grey so the flight
+    /// Untextured near-black shell parts (posts, glareshield, consoles) are lifted to a neutral, slightly cool Boeing grey so the flight
     /// deck reads like real cockpit lining under daylight. Vertex colours are stored as sqrt(linear).
     /// </summary>
     public static void LiftDarkMaterials(IReadOnlyList<MeshData> meshes)
     {
-        var floor = new Vector3(MathF.Sqrt(0.050f), MathF.Sqrt(0.046f), MathF.Sqrt(0.040f));
+        var floor = new Vector3(MathF.Sqrt(0.046f), MathF.Sqrt(0.050f), MathF.Sqrt(0.056f));   // Boeing grey, slightly cool
         foreach (var m in meshes)
         {
             if (m.ExternalImage >= 0) continue;

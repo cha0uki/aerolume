@@ -37,6 +37,8 @@ public sealed class SimSession
     public readonly Fms Fms = new();
     /// <summary>Autobrake selector: 0 RTO, 1 OFF, 2..4 = 1..3, 5 MAX.</summary>
     public int Autobrake = 1;
+    /// <summary>Lower display unit page: 0 blank (normal), 1 SYS (MFD SYS button), 2 ENG.</summary>
+    public int LowerDuPage;
     /// <summary>Positions of every panel switch the crew has touched (including ones with no simulated system yet).</summary>
     public readonly Dictionary<string, int> Switches = new();
     bool autobrakeActive, wasAirborne;

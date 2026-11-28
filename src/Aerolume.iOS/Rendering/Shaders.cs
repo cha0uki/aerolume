@@ -218,9 +218,9 @@ fragment float4 fs_lit(VOut in [[stage_in]],
     // Ambient: hemisphere + sky reflection (image-based-lighting stand-in)
     float3 amb = mix(f.groundAmbient.rgb, f.skyAmbient.rgb, N.y * 0.5 + 0.5);
     if (interior) {
-        // enclosed flight deck: skylight arrives through the windshield (forward and up), warmer after bouncing
+        // enclosed flight deck: skylight arrives through the windshield (forward and up)
         float w = max(0.25, 0.55 + 0.25 * N.y + 0.35 * dot(N, f.cabin.xyz));
-        amb = (f.skyAmbient.rgb * 0.7 + f.groundAmbient.rgb * 0.3) * float3(1.0, 0.95, 0.88) * w * f.cabin.w;
+        amb = (f.skyAmbient.rgb * 0.7 + f.groundAmbient.rgb * 0.3) * float3(0.96, 0.98, 1.0) * w * f.cabin.w;
     }
     color += base.rgb * amb * aoI;
     float3 R = reflect(-V, N);

@@ -35,7 +35,7 @@ sealed class DisplayRenderer
     int frame;
 
     public readonly DisplaySet Set = new();
-    public readonly IMTLTexture[] Screens = new IMTLTexture[4];          // PFD, EICAS, ISFD, ND (indexed by DisplayId)
+    public readonly IMTLTexture[] Screens = new IMTLTexture[5];          // PFD, EICAS, ISFD, ND, lower DU (indexed by DisplayId)
 
     sealed class Composite
     {
@@ -75,6 +75,7 @@ sealed class DisplayRenderer
         Screens[(int)DisplayId.Eicas] = Target(768, 768);
         Screens[(int)DisplayId.Isfd] = Target(384, 384);
         Screens[(int)DisplayId.Nd] = Target(768, 768);
+        Screens[(int)DisplayId.LowerDu] = Target(768, 768);
     }
 
     IMTLTexture Target(int w, int h)

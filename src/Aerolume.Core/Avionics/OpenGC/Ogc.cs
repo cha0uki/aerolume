@@ -27,18 +27,26 @@ public readonly record struct Rgb(byte R, byte G, byte B);
 /// <summary>Pointer-like float dataref (scalar or array). <c>.V</c> is element 0, the indexer reads others.</summary>
 public sealed class FltPtr
 {
-    public float[] A;
-    public FltPtr(int n) { A = new float[Math.Max(n, 1)]; Array.Fill(A, DataRefs.FLT_MISS); }
-    public float V { get => A[0]; set => A[0] = value; }
-    public float this[int i] { get => (uint)i < A.Length ? A[i] : DataRefs.FLT_MISS; set { if ((uint)i < A.Length) A[i] = value; } }
+    float[] a = Array.Empty<float>();
+    readonly FltPtr? parent;                     // element views (link_dataref_flt_arr with an index) share the parent's array
+    public readonly int Off;
+    public float[] A { get => parent != null ? parent.A : a; set { if (parent != null) parent.A = value; else a = value; } }
+    public FltPtr(int n) { a = new float[Math.Max(n, 1)]; Array.Fill(a, DataRefs.FLT_MISS); }
+    public FltPtr(FltPtr whole, int off) { parent = whole; Off = off; }
+    public float V { get => this[0]; set => this[0] = value; }
+    public float this[int i] { get => (uint)(i + Off) < A.Length ? A[i + Off] : DataRefs.FLT_MISS; set { if ((uint)(i + Off) < A.Length) A[i + Off] = value; } }
 }
 
 public sealed class IntP
 {
-    public int[] A;
-    public IntP(int n) { A = new int[Math.Max(n, 1)]; Array.Fill(A, DataRefs.INT_MISS); }
-    public int V { get => A[0]; set => A[0] = value; }
-    public int this[int i] { get => (uint)i < A.Length ? A[i] : DataRefs.INT_MISS; set { if ((uint)i < A.Length) A[i] = value; } }
+    int[] a = Array.Empty<int>();
+    readonly IntP? parent;
+    public readonly int Off;
+    public int[] A { get => parent != null ? parent.A : a; set { if (parent != null) parent.A = value; else a = value; } }
+    public IntP(int n) { a = new int[Math.Max(n, 1)]; Array.Fill(a, DataRefs.INT_MISS); }
+    public IntP(IntP whole, int off) { parent = whole; Off = off; }
+    public int V { get => this[0]; set => this[0] = value; }
+    public int this[int i] { get => (uint)(i + Off) < A.Length ? A[i + Off] : DataRefs.INT_MISS; set { if ((uint)(i + Off) < A.Length) A[i + Off] = value; } }
 }
 
 public sealed class BytePtr
@@ -69,9 +77,20 @@ public static class DataRefs
     }
 
     public static FltPtr link_dataref_flt(string name, int precision) => Get(name, () => new FltPtr(1));
-    public static FltPtr link_dataref_flt_arr(string name, int n, int index, int precision) => Get(name, () => new FltPtr(n));
+    /// <summary>Whole array (index &lt; 0) or a pointer to one element (index ≥ 0), like xpopengc.</summary>
+    public static FltPtr link_dataref_flt_arr(string name, int n, int index, int precision)
+    {
+        var whole = Get(name, () => new FltPtr(n));
+        if (whole.A.Length < n) { var a = new float[n]; Array.Fill(a, FLT_MISS); Array.Copy(whole.A, a, whole.A.Length); whole.A = a; }
+        return index < 0 ? whole : Get(name + "#" + index, () => new FltPtr(whole, index));
+    }
     public static IntP link_dataref_int(string name) => Get(name, () => new IntP(1));
-    public static IntP link_dataref_int_arr(string name, int n, int index) => Get(name, () => new IntP(n));
+    public static IntP link_dataref_int_arr(string name, int n, int index)
+    {
+        var whole = Get(name, () => new IntP(n));
+        if (whole.A.Length < n) { var a = new int[n]; Array.Fill(a, INT_MISS); Array.Copy(whole.A, a, whole.A.Length); whole.A = a; }
+        return index < 0 ? whole : Get(name + "#" + index, () => new IntP(whole, index));
+    }
     public static BytePtr link_dataref_byte_arr(string name, int n, int index) => Get(name, () => new BytePtr(n));
     public static FltPtr link_dataref_dbl(string name, int precision) => link_dataref_flt(name, precision);
 

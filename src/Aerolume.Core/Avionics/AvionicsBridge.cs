@@ -23,6 +23,7 @@ public sealed class AvionicsBridge
 
         SetI("sim/cockpit/electrical/avionics_on", 1);
         PublishNavigation(sim);
+        PublishSystems(sim, dt);
         // attitude and heading
         SetF("sim/flightmodel/position/theta", t.PitchDeg);
         SetF("sim/flightmodel/position/phi", t.RollDeg);
@@ -191,6 +192,36 @@ public sealed class AvionicsBridge
 
     string navLoadedFor = "?";
 
+    float brakeL = 0.3f, brakeR = 0.3f;
+
+    /// <summary>Flight control positions, brakes and hydraulics for the lower display unit's SYS page.</summary>
+    void PublishSystems(SimSession sim, float dt)
+    {
+        var m = sim.Model; var t = m.Telemetry; var s = m.Surfaces; var c = m.Controls;
+        SetF("laminar/yoke/pitch", Math.Clamp(-s.X, -1, 1));
+        SetF("sim/aircraft/controls/acf_elev_up", 22); SetF("sim/aircraft/controls/acf_elev_dn", 15);
+        SetFArr("sim/flightmodel2/wing/elevator1_deg", 0, -s.X * (s.X > 0 ? 22 : 15), 48);
+        // right roll: left aileron down (+), right aileron up (-)
+        SetF("sim/aircraft/controls/acf_ail1_up", 20); SetF("sim/aircraft/controls/acf_ail1_dn", 15);
+        SetFArr("sim/flightmodel2/wing/aileron1_deg", 0, s.Y * (s.Y > 0 ? 15 : 20), 48);
+        SetFArr("sim/flightmodel2/wing/aileron1_deg", 1, -s.Y * (s.Y > 0 ? 20 : 15), 48);
+        SetF("sim/aircraft/controls/acf_rudd_lr", 27); SetF("sim/aircraft/controls/acf_rudd_rr", 27);
+        SetFArr("sim/flightmodel2/wing/rudder1_deg", 0, s.Z * 27, 48);
+        SetF("sim/aircraft/controls/acf_splr_up", 60);
+        float spoiler = c.Spoilers ? (t.OnGround ? 60 : 30) : 0;
+        SetFArr("sim/flightmodel2/wing/spoiler1_deg", 0, spoiler, 48);
+        SetFArr("sim/flightmodel2/wing/spoiler1_deg", 1, spoiler, 48);
+        SetF("sim/aircraft/gear/acf_nw_steerdeg1", 78);
+        SetFArr("sim/flightmodel2/gear/tire_steer_actual_deg", 0, t.OnGround ? Math.Clamp(c.Yaw + c.Roll, -1, 1) * 78 : 0, 10);
+        // brake temperature index (0..10): heats with braking energy, cools slowly
+        float braking = t.OnGround ? (c.ParkingBrake ? 0 : c.Brakes) * t.GroundSpeedKt : 0;
+        float heat = braking * 0.0009f * dt, cool = 0.004f * dt;
+        brakeL = Math.Clamp(brakeL + heat - cool * (brakeL - 0.3f), 0, 10);
+        brakeR = Math.Clamp(brakeR + heat - cool * (brakeR - 0.3f), 0, 10);
+        SetF("laminar/B738/systems/brake_temp_left_in", brakeL); SetF("laminar/B738/systems/brake_temp_left_out", brakeL * 0.97f);
+        SetF("laminar/B738/systems/brake_temp_right_in", brakeR); SetF("laminar/B738/systems/brake_temp_right_out", brakeR * 0.97f);
+    }
+
     /// <summary>Position, track, speeds, EFIS map selections and the navigation database for the ND.</summary>
     void PublishNavigation(SimSession sim)
     {
@@ -259,13 +290,14 @@ public sealed class DisplaySet
     public readonly Gauge Eicas = new B737EICAS();
     public readonly Gauge Isfd = new B737ISFD();
     public readonly Gauge Nd = new B737NAV();
-    public readonly Canvas PfdCanvas = new(), EicasCanvas = new(), IsfdCanvas = new(), NdCanvas = new();
+    public readonly Gauge LowerDu = new B737LOWERDU();
+    public readonly Canvas PfdCanvas = new(), EicasCanvas = new(), IsfdCanvas = new(), NdCanvas = new(), LowerDuCanvas = new();
     readonly Canvas[] canvases = new Canvas[(int)DisplayId.Count];
 
     public DisplaySet()
     {
         for (int i = 0; i < canvases.Length; i++) canvases[i] = new Canvas();
-        canvases[(int)DisplayId.Pfd] = PfdCanvas; canvases[(int)DisplayId.Eicas] = EicasCanvas; canvases[(int)DisplayId.Isfd] = IsfdCanvas; canvases[(int)DisplayId.Nd] = NdCanvas;
+        canvases[(int)DisplayId.Pfd] = PfdCanvas; canvases[(int)DisplayId.Eicas] = EicasCanvas; canvases[(int)DisplayId.Isfd] = IsfdCanvas; canvases[(int)DisplayId.Nd] = NdCanvas; canvases[(int)DisplayId.LowerDu] = LowerDuCanvas;
     }
 
     public Canvas this[DisplayId id] => canvases[(int)id];
@@ -283,6 +315,8 @@ public sealed class DisplaySet
             nav.SetMapCtrLat((float)la); nav.SetMapCtrLon((float)lo);
         }
         Nd.RenderInto(NdCanvas);
+        if (sim.LowerDuPage == 1) LowerDu.RenderInto(LowerDuCanvas);
+        else LowerDuCanvas.Begin(200, 200);                // blank lower DU (its normal state)
         var ap = sim.Autopilot;
         Text(DisplayId.McpCrsL, 62, 25, $"{Deg(ap.CourseLDeg):000}");
         Text(DisplayId.McpIas, 114, 25, $"{ap.SpeedKt:0}");

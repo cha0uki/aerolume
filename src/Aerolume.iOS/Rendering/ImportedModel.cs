@@ -107,8 +107,19 @@ sealed class GpuModel
         AmbientOcclusion.Apply(opaque, ao);
         AmbientOcclusion.LiftDarkMaterials(opaque);
         var model = new GpuModel { Triangles = scene.TriangleCount };
-        var textures = new Dictionary<int, IMTLTexture?>();
+        // meshes that share a display texture but must show different displays are split by height
+        var meshes = new List<(MeshData mesh, string? variant)>();
         foreach (var m in scene.Meshes)
+        {
+            string? name = m.ExternalImage >= 0 && m.ExternalImage < scene.ImageNames.Count ? scene.ImageNames[m.ExternalImage] : null;
+            var split = Aerolume.Core.Avionics.CockpitDisplayLayout.Splits.FirstOrDefault(sp => sp.image == name);
+            if (name == null || split.image == null) { meshes.Add((m, null)); continue; }
+            var (upper, lower) = SplitBelow(m, split.belowY);
+            meshes.Add((upper, null));
+            if (lower.Indices.Count > 0) meshes.Add((lower, split.variant));
+        }
+        var textures = new Dictionary<int, IMTLTexture?>();
+        foreach (var (m, variant) in meshes)
         {
             if (m.Transparent) continue;                       // glass: leave the windows clear for now
             var g = GpuMesh.Upload(device, m);
@@ -120,12 +131,32 @@ sealed class GpuModel
                     textures[m.ExternalImage] = tex;
                 }
                 g.Texture = tex;
-                if (m.ExternalImage < scene.ImageNames.Count) g.ImageName = scene.ImageNames[m.ExternalImage];
+                if (m.ExternalImage < scene.ImageNames.Count) g.ImageName = variant ?? scene.ImageNames[m.ExternalImage];
             }
             model.Meshes.Add(g);
         }
         model.Picker = new Aerolume.Core.Cockpit.Picker(model.Meshes.Select(m => m.Source).ToList());
         return model;
+    }
+
+    /// <summary>Splits a mesh into triangles above and below a model-space height (material settings copied).</summary>
+    static (MeshData upper, MeshData lower) SplitBelow(MeshData m, float y)
+    {
+        MeshData Copy() => new(m.Name)
+        {
+            Texture = m.Texture, Specular = m.Specular, Shininess = m.Shininess, Emissive = m.Emissive, CastsShadow = m.CastsShadow,
+            BaseColor = m.BaseColor, ExternalImage = m.ExternalImage, Transparent = m.Transparent,
+        };
+        var up = Copy(); var lo = Copy();
+        up.Vertices.AddRange(m.Vertices); lo.Vertices.AddRange(m.Vertices);
+        for (int t = 0; t + 2 < m.Indices.Count; t += 3)
+        {
+            uint a = m.Indices[t], b = m.Indices[t + 1], c = m.Indices[t + 2];
+            float cy = (m.Vertices[(int)a].Position.Y + m.Vertices[(int)b].Position.Y + m.Vertices[(int)c].Position.Y) / 3;
+            var dst = cy < y ? lo : up;
+            dst.Indices.Add(a); dst.Indices.Add(b); dst.Indices.Add(c);
+        }
+        return (up, lo);
     }
 
     /// <summary>Decodes JPEG/PNG bytes with UIKit into RGBA, capped at 2048 px for memory.</summary>

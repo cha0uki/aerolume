@@ -49,14 +49,14 @@ sealed class Renderer : MTKViewDelegate
         displays.ClearLive();
         if (model == null) return;
         // Composite the live displays into the cockpit textures that have known display areas.
-        var live = new Dictionary<IMTLTexture, IMTLTexture?>();
+        var live = new Dictionary<string, IMTLTexture?>();          // by image name (a split variant gets its own copy)
         foreach (var m in model.Meshes)
         {
             m.OriginalTexture ??= m.Texture;
             m.Texture = m.OriginalTexture; m.SelfLit = 0;
             if (m.OriginalTexture == null || string.IsNullOrEmpty(m.ImageName)) continue;
-            if (!live.TryGetValue(m.OriginalTexture, out var tex))
-                live[m.OriginalTexture] = tex = displays.MakeLive(queue, m.OriginalTexture, m.ImageName);
+            if (!live.TryGetValue(m.ImageName, out var tex))
+                live[m.ImageName] = tex = displays.MakeLive(queue, m.OriginalTexture, m.ImageName);
             if (tex != null) { m.Texture = tex; m.SelfLit = 1; }
         }
     }

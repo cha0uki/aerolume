@@ -155,7 +155,7 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     }
     Check(Aerolume.Core.Avionics.OpenGC.CMath.sprintf("%05.1f|%-4d|%3i|%s", 3.14159f, 7, 42, "ok") == "003.1|7   | 42|ok", "sprintf subset");
     var screensMeshes = Aerolume.Core.Meshes.CockpitBuilder.Screens(Aerolume.Core.Meshes.Boeing737Builder.Eye);
-    Check(screensMeshes.Count == 6 && screensMeshes.All(m => m.Display >= 0 && m.Indices.Count == 6), "cockpit has 6 live screen faces");
+    Check(screensMeshes.Count == 7 && screensMeshes.All(m => m.Display >= 0 && m.Indices.Count == 6), "cockpit has 7 live screen faces");
     var fit = Aerolume.Core.Avionics.CockpitDisplayLayout.Fit(402, 447, 284, 532, 1);
     Check(MathF.Abs(fit.w - 284) < 0.01f && MathF.Abs(fit.h - 284) < 0.01f && MathF.Abs(fit.y - 571) < 0.01f, "display aspect fit");
     Check(Aerolume.Core.Avionics.CockpitDisplayLayout.For("screens.jpg").Count == 2, "imported cockpit layout: PFD and ND on screens.jpg");
@@ -319,6 +319,13 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     ds.Update(sim2, dt);
     nd = Aerolume.Core.Avionics.CanvasRaster.Rasterize(ds.NdCanvas, 800, out ndh);
     File.WriteAllBytes(Path.Combine(dir, "nd_plan.png"), Aerolume.Core.Avionics.CanvasRaster.EncodePng(nd, 800, ndh));
+    sim2.LowerDuPage = 1;
+    var c2 = sim2.Model.Controls; c2.Roll = 0.5f; sim2.Model.Controls = c2;
+    for (int i = 0; i < 60; i++) sim2.Update(dt);
+    ds.Update(sim2, dt);
+    Check(ds.LowerDuCanvas.Positions.Count > 300, $"lower DU SYS page draws ({ds.LowerDuCanvas.Positions.Count / 3} triangles)");
+    var sys = Aerolume.Core.Avionics.CanvasRaster.Rasterize(ds.LowerDuCanvas, 800, out int sh);
+    File.WriteAllBytes(Path.Combine(dir, "lowerdu_sys.png"), Aerolume.Core.Avionics.CanvasRaster.EncodePng(sys, 800, sh));
 }
 
 {

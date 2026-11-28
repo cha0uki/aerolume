@@ -196,8 +196,8 @@ public static class PanelControls
         Add("main.n1Set", "N1 SET", 400, 200, 450, 270, ControlKind.Knob);
         Add("main.spdRef", "SPD REF", 465, 200, 520, 270, ControlKind.Knob);
         Sw("main.fuelFlow", "FUEL FLOW", 425, 340, new[] { "RESET", "RATE", "USED" }, 1);
-        Btn("main.mfdEng", "MFD ENG", 462, 330, 492, 360);
-        Btn("main.mfdSys", "MFD SYS", 494, 330, 524, 360);
+        Btn("main.mfdEng", "MFD ENG", 462, 330, 492, 360, (s, _) => { s.LowerDuPage = s.LowerDuPage == 2 ? 0 : 2; return s.LowerDuPage == 2 ? "MFD ENG · secondary engine page not available yet" : "LOWER DU blank"; });
+        Btn("main.mfdSys", "MFD SYS", 494, 330, 524, 360, (s, _) => { s.LowerDuPage = s.LowerDuPage == 1 ? 0 : 1; return s.LowerDuPage == 1 ? "LOWER DU · SYS" : "LOWER DU blank"; });
         Btn("main.mfdCr", "MFD C/R", 494, 364, 524, 394);
         Sw("main.lightsTest", "LIGHTS", 176, 262, new[] { "TEST", "BRT", "DIM" }, 1);
         Btn("main.apRst", "A/P P/RST", 10, 232, 40, 278, (s, _) => "A/P warning reset");

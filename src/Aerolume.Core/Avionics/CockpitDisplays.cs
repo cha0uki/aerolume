@@ -5,7 +5,7 @@ namespace Aerolume.Core.Avionics;
 
 public enum DisplayId
 {
-    Pfd = 0, Eicas = 1, Isfd = 2, Nd = 3,
+    Pfd = 0, Eicas = 1, Isfd = 2, Nd = 3, LowerDu = 4,
     // MCP readout windows
     McpCrsL, McpIas, McpHdg, McpAlt, McpVs, McpCrsR,
     // MCP button lights
@@ -26,6 +26,9 @@ public static class CockpitDisplayLayout
     {
         // 1024 × 512: PFD on the left half and ND on the right half (inside the blue bezels).
         ["screens.jpg"] = new[] { Px(DisplayId.Pfd, 7, 11, 497, 510, 1024, 512), Px(DisplayId.Nd, 529, 11, 1015, 510, 1024, 512) },
+        // the forward-pedestal screen also samples screens.jpg (right half): it is split off at load as
+        // "screens.jpg#lower" and shows the lower display unit there instead of a second ND
+        ["screens.jpg#lower"] = new[] { Px(DisplayId.LowerDu, 529, 11, 1015, 510, 1024, 512) },
         // 1024 × 1024 main panel: upper EICAS and the standby instrument.
         // 1024 × 128 mode control panel: live readouts in the windows, lights on the mode buttons
         ["Autopilot.png"] = new[]
@@ -50,6 +53,12 @@ public static class CockpitDisplayLayout
     static DisplayRegion Lt(DisplayId d, float x0, float x1, float y0 = 89) => Px(d, x0, y0, x1, y0 + 4, 1024, 128) with { Overlay = true };
 
     static DisplayRegion Px(DisplayId d, float x0, float y0, float x1, float y1, float w, float h) => new(d, x0 / w, y0 / h, x1 / w, y1 / h);
+
+    /// <summary>
+    /// Meshes sharing a display texture that must show something different, told apart by height in the model
+    /// (model units): triangles below <c>BelowY</c> get the texture variant <c>Variant</c>.
+    /// </summary>
+    public static readonly (string image, float belowY, string variant)[] Splits = { ("screens.jpg", -6.0f, "screens.jpg#lower") };
 
     public static IReadOnlyList<DisplayRegion> For(string imageName) =>
         known.TryGetValue(imageName ?? "", out var r) ? r : Array.Empty<DisplayRegion>();
