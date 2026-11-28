@@ -33,8 +33,13 @@ jobs:
       - name: Select Xcode
         run: |
           ls /Applications | grep -i xcode || true
-          XC=$(ls -d /Applications/Xcode_26.5*.app 2>/dev/null | sort -V | tail -1); [ -z "$XC" ] && XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
-          if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
+          XC=""
+          for c in /Applications/Xcode_26.5.app /Applications/Xcode_26.6.app /Applications/Xcode_26.4.app /Applications/Xcode.app; do
+            if [ -d "$c/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs" ] && [ -d "$c/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" ]; then XC="$c"; break; fi
+          done
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
+          echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
           xcodebuild -version
           dotnet --info | head -20
 
