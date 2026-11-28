@@ -24,7 +24,7 @@ public sealed class AircraftDefinition
     public static AircraftDefinition ById(string? id) => All.FirstOrDefault(a => a.Id == id) ?? Default;
 
     /// <summary>Optional imported flight deck: maps model units to body metres (eye point and scale).</summary>
-    public Vector3 CockpitModelEye = new(-7.0f, -0.6f, -9.6f);
+    public Vector3 CockpitModelEye = new(-6.8f, 0.6f, -10.4f);
     public float CockpitModelScale = 0.1f;
 
     static AircraftDefinition Boeing787()
