@@ -52,145 +52,145 @@ public class B737EICAS : Gauge
     // We want to draw an outline
     this.SetGaugeOutline(false);
 
-    B737EICASN1* N1_1 = new B737EICASN1();
+    var N1_1 = new B737EICASN1();
     N1_1.SetParentRenderObject(this);
     N1_1.SetPosition(8, 145);
     N1_1.setCurrentEngine(1);
     this.AddGaugeComponent(N1_1);
 
-    B737EICASN1* N1_2 = new B737EICASN1();
+    var N1_2 = new B737EICASN1();
     N1_2.SetParentRenderObject(this);
     N1_2.SetPosition(64, 145);
     N1_2.setCurrentEngine(2);
     this.AddGaugeComponent(N1_2);
 
-    B737EICASEGT* EGT_1 = new B737EICASEGT();
+    var EGT_1 = new B737EICASEGT();
     EGT_1.SetParentRenderObject(this);
     EGT_1.SetPosition(8, 110);
     EGT_1.setCurrentEngine(1);
     this.AddGaugeComponent(EGT_1);
 
-    B737EICASEGT* EGT_2 = new B737EICASEGT();
+    var EGT_2 = new B737EICASEGT();
     EGT_2.SetParentRenderObject(this);
     EGT_2.SetPosition(64, 110);
     EGT_2.setCurrentEngine(2);
     this.AddGaugeComponent(EGT_2);
 
-    B737EICASN2* N2_1 = new B737EICASN2();
+    var N2_1 = new B737EICASN2();
     N2_1.SetParentRenderObject(this);
     N2_1.SetPosition(8, 75);
     N2_1.setCurrentEngine(1);
     this.AddGaugeComponent(N2_1);
 
-    B737EICASN2* N2_2 = new B737EICASN2();
+    var N2_2 = new B737EICASN2();
     N2_2.SetParentRenderObject(this);
     N2_2.SetPosition(64, 75);
     N2_2.setCurrentEngine(2);
     this.AddGaugeComponent(N2_2);
 
-    B737EICASFF* FF_1 = new B737EICASFF();
+    var FF_1 = new B737EICASFF();
     FF_1.SetParentRenderObject(this);
     FF_1.SetPosition(8, 42);
     FF_1.setCurrentEngine(1);
     this.AddGaugeComponent(FF_1);
 
-    B737EICASFF* FF_2 = new B737EICASFF();
+    var FF_2 = new B737EICASFF();
     FF_2.SetParentRenderObject(this);
     FF_2.SetPosition(64, 42);
     FF_2.setCurrentEngine(2);
     this.AddGaugeComponent(FF_2);
 
-    B737EICASOilP* OilP_1 = new B737EICASOilP();
+    var OilP_1 = new B737EICASOilP();
     OilP_1.SetParentRenderObject(this);
     OilP_1.SetPosition(120, 131);
     OilP_1.setCurrentEngine(1);
     this.AddGaugeComponent(OilP_1);
 
-    B737EICASOilP* OilP_2 = new B737EICASOilP();
+    var OilP_2 = new B737EICASOilP();
     OilP_2.SetParentRenderObject(this);
     OilP_2.SetPosition(160, 131);
     OilP_2.setCurrentEngine(2);
     this.AddGaugeComponent(OilP_2);
 
-    B737EICASOilT* OilT_1 = new B737EICASOilT();
+    var OilT_1 = new B737EICASOilT();
     OilT_1.SetParentRenderObject(this);
     OilT_1.SetPosition(120, 96);
     OilT_1.setCurrentEngine(1);
     this.AddGaugeComponent(OilT_1);
 
-    B737EICASOilT* OilT_2 = new B737EICASOilT();
+    var OilT_2 = new B737EICASOilT();
     OilT_2.SetParentRenderObject(this);
     OilT_2.SetPosition(160, 96);
     OilT_2.setCurrentEngine(2);
     this.AddGaugeComponent(OilT_2);
 
-    B737EICASOilQ* OilQ_1 = new B737EICASOilQ();
+    var OilQ_1 = new B737EICASOilQ();
     OilQ_1.SetParentRenderObject(this);
     OilQ_1.SetPosition(125, 85);
     OilQ_1.setCurrentEngine(1);
     this.AddGaugeComponent(OilQ_1);
 
-    B737EICASOilQ* OilQ_2 = new B737EICASOilQ();
+    var OilQ_2 = new B737EICASOilQ();
     OilQ_2.SetParentRenderObject(this);
     OilQ_2.SetPosition(175, 85);
     OilQ_2.setCurrentEngine(2);
     this.AddGaugeComponent(OilQ_2);
 
-    B737EICASVib* Vib_1 = new B737EICASVib();
+    var Vib_1 = new B737EICASVib();
     Vib_1.SetParentRenderObject(this);
     Vib_1.SetPosition(120, 50);
     Vib_1.setCurrentEngine(1);
     this.AddGaugeComponent(Vib_1);
 
-    B737EICASVib* Vib_2 = new B737EICASVib();
+    var Vib_2 = new B737EICASVib();
     Vib_2.SetParentRenderObject(this);
     Vib_2.SetPosition(160, 50);
     Vib_2.setCurrentEngine(2);
     this.AddGaugeComponent(Vib_2);
 
-    B737EICASHydP* HydP_1 = new B737EICASHydP();
+    var HydP_1 = new B737EICASHydP();
     HydP_1.SetParentRenderObject(this);
     HydP_1.SetPosition(120, 15);
     HydP_1.setCurrentEngine(1);
     this.AddGaugeComponent(HydP_1);
 
-    B737EICASHydP* HydP_2 = new B737EICASHydP();
+    var HydP_2 = new B737EICASHydP();
     HydP_2.SetParentRenderObject(this);
     HydP_2.SetPosition(160, 15);
     HydP_2.setCurrentEngine(2);
     this.AddGaugeComponent(HydP_2);
 
-    B737EICASHydQ* HydQ_1 = new B737EICASHydQ();
+    var HydQ_1 = new B737EICASHydQ();
     HydQ_1.SetParentRenderObject(this);
     HydQ_1.SetPosition(125, 4);
     HydQ_1.setCurrentEngine(1);
     this.AddGaugeComponent(HydQ_1);
 
-    B737EICASHydQ* HydQ_2 = new B737EICASHydQ();
+    var HydQ_2 = new B737EICASHydQ();
     HydQ_2.SetParentRenderObject(this);
     HydQ_2.SetPosition(175, 4);
     HydQ_2.setCurrentEngine(2);
     this.AddGaugeComponent(HydQ_2);
 
-    B737EICASFuelQ* FuelQ_0 = new B737EICASFuelQ();
+    var FuelQ_0 = new B737EICASFuelQ();
     FuelQ_0.SetParentRenderObject(this);
     FuelQ_0.SetPosition(40, 8);
     FuelQ_0.setCurrentTank(0);
     this.AddGaugeComponent(FuelQ_0);
 
-    B737EICASFuelQ* FuelQ_1 = new B737EICASFuelQ();
+    var FuelQ_1 = new B737EICASFuelQ();
     FuelQ_1.SetParentRenderObject(this);
     FuelQ_1.SetPosition(2, 0);
     FuelQ_1.setCurrentTank(1);
     this.AddGaugeComponent(FuelQ_1);
 
-    B737EICASFuelQ* FuelQ_2 = new B737EICASFuelQ();
+    var FuelQ_2 = new B737EICASFuelQ();
     FuelQ_2.SetParentRenderObject(this);
     FuelQ_2.SetPosition(78, 0);
     FuelQ_2.setCurrentTank(2);
     this.AddGaugeComponent(FuelQ_2);
 
-    B737EICASBackground* background = new B737EICASBackground();
+    var background = new B737EICASBackground();
     background.SetParentRenderObject(this);
     background.SetPosition(0, 0);
     this.AddGaugeComponent(background);
@@ -203,7 +203,7 @@ public class B737EICAS : Gauge
       base.Render();
     } else {
       // Draw green rectangle in upper left of gauge to show it is loaded (red if X-plane is not yet connected)
-      Gauge::ResetGaugeCoordinateSystem();
+      base.ResetGaugeCoordinateSystem();
       if (avionics_on.V == 0) {
 	// Valid dataref: Connection to X-Plane intact
 	glColor3ub(COLOR_GREEN);
@@ -221,13 +221,13 @@ public class B737EICAS : Gauge
     }
   
     float fps = GetFPS();
-    string buffer = "";
+    CStr buffer = new(5);
    
     if (fps != FLT_MISS) {
       glColor3ub(COLOR_RED);
       buffer = sprintf( "%i",(int) round(fps) );
       this.m_pFontManager.SetSize(m_Font, 5, 5);
-      this.m_pFontManager.Print(15, m_PhysicalSize.y-10, &buffer[0], m_Font);    
+      this.m_pFontManager.Print(15, m_PhysicalSize.y-10, buffer, m_Font);    
     }
 
   }

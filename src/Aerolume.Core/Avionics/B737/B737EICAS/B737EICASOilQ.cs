@@ -69,21 +69,21 @@ public class B737EICASOilQ : GaugeComponent
     {
     base.Render();
 
-    float value;
+    float value = 0;
 
     FltPtr engn_oilquantity= link_dataref_flt_arr("sim/flightmodel/engine/ENGN_oil_quan",16,-1,-2);
 
     switch (currentEngine)
       {
-      case 1: value = *(engn_oilquantity+0); break;
-      case 2: value = *(engn_oilquantity+1); break;
-      case 3: value = *(engn_oilquantity+2); break;
-      case 4: value = *(engn_oilquantity+3); break;
+      case 1: value = engn_oilquantity[0]; break;
+      case 2: value = engn_oilquantity[1]; break;
+      case 3: value = engn_oilquantity[2]; break;
+      case 4: value = engn_oilquantity[3]; break;
       }
 	
     if (value != FLT_MISS) {
 
-      string buf = "";
+      CStr buf = new(10);
 
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();

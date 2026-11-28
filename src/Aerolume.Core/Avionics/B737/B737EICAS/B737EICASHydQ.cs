@@ -69,9 +69,9 @@ public class B737EICASHydQ : GaugeComponent
     {
     base.Render();
 
-    float value;
+    float value = 0;
 
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
 
     FltPtr engn_hydq1 = null!;
     FltPtr engn_hydq2 = null!;
@@ -113,7 +113,7 @@ public class B737EICASHydQ : GaugeComponent
       }
 	
       //float value = m_pDataSource.Engine_Hydraulic_Quantity[currentEngine-1];
-      string buf = "";
+      CStr buf = new(10);
 
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();

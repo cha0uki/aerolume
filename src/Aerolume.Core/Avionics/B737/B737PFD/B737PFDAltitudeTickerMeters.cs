@@ -60,7 +60,7 @@ public class B737PFDAltitudeTickerMeters : GaugeComponent
     // Call base class to setup viewport and projection
     base.Render();
 
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
     bool is_captain = (this.GetArg() == 0);
     
     float lineWidth = 1.5f;
@@ -104,10 +104,10 @@ public class B737PFDAltitudeTickerMeters : GaugeComponent
 
 	if (pressure_altitude.V != FLT_MISS) {
  
-	  string buffer = "";
-	  memset(buffer,0,sizeof(buffer));
+	  CStr buffer = new(12);
+	  buffer.Clear();
 
-	  int alt_meters = (int) pressure_altitude.V * 0.3048f;
+	  int alt_meters = (int)( (int)((int) pressure_altitude.V * 0.3048f));
 	  
 	  float x = 16.0f;
 	  float y = 1.5f;
@@ -116,19 +116,19 @@ public class B737PFDAltitudeTickerMeters : GaugeComponent
  	  m_pFontManager.SetSize(m_Font, 1.0f*fontWidth, 1.15f*fontHeight);
 	  if (alt_meters >= 10000) {
 	    buffer = sprintf( "%d", alt_meters);
-	    m_pFontManager.Print(x-0.85f*4.0f*fontWidth,y, &buffer[0], m_Font);
+	    m_pFontManager.Print(x-0.85f*4.0f*fontWidth,y, buffer, m_Font);
 	  } else if (alt_meters > 1000) {
 	    buffer = sprintf( "%d", alt_meters);
-	    m_pFontManager.Print(x-0.85f*3.0f*fontWidth,y, &buffer[0], m_Font);
+	    m_pFontManager.Print(x-0.85f*3.0f*fontWidth,y, buffer, m_Font);
 	  } else {
 	    buffer = sprintf( "%03d", alt_meters);
-	    m_pFontManager.Print(x-0.85f*2.0f*fontWidth,y, &buffer[0], m_Font);
+	    m_pFontManager.Print(x-0.85f*2.0f*fontWidth,y, buffer, m_Font);
 	  }
 
 	  glColor3ub(COLOR_CYAN);
 	  buffer = sprintf( "M");
 	  m_pFontManager.SetSize(m_Font, 0.75f*fontWidth, 0.9f*fontHeight);
-	  m_pFontManager.Print(x+4.0f,y, &buffer[0], m_Font);
+	  m_pFontManager.Print(x+4.0f,y, buffer, m_Font);
 
 	}
 

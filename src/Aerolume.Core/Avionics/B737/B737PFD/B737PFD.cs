@@ -53,55 +53,55 @@ public class B737PFD : Gauge
   this.SetGaugeOutline(false);
 
   // Create a heading indicator
-  B737PFDHeadingIndicator* pHeadingIndicator = new B737PFDHeadingIndicator();
+  var pHeadingIndicator = new B737PFDHeadingIndicator();
   pHeadingIndicator.SetParentRenderObject(this);
   pHeadingIndicator.SetPosition(29,5);
   this.AddGaugeComponent(pHeadingIndicator);
 
   // Create an artficial horizon
-  B737PFDArtificialHorizon* pHorizon = new B737PFDArtificialHorizon();
+  var pHorizon = new B737PFDArtificialHorizon();
   pHorizon.SetParentRenderObject(this);
   pHorizon.SetPosition(42,52);
   this.AddGaugeComponent(pHorizon);
 
   // Create an altitude tape
-  B737PFDAltitudeTape* pAltTape = new B737PFDAltitudeTape();
+  var pAltTape = new B737PFDAltitudeTape();
   pAltTape.SetParentRenderObject(this);
   pAltTape.SetPosition(150,32);
   this.AddGaugeComponent(pAltTape);
 
   // Create a VSI
-  B737PFDVSI* pVSI = new B737PFDVSI();
+  var pVSI = new B737PFDVSI();
   pVSI.SetParentRenderObject(this);
   pVSI.SetPosition(182,44);
   this.AddGaugeComponent(pVSI);
 
   // Create an altitude ticker
-  B737PFDAltitudeTicker* pAltTicker = new B737PFDAltitudeTicker();
+  var pAltTicker = new B737PFDAltitudeTicker();
   pAltTicker.SetParentRenderObject(this);
   pAltTicker.SetPosition(157,90);
   this.AddGaugeComponent(pAltTicker);
 
   // Create an altitude ticker (Meters)
-  B737PFDAltitudeTickerMeters* pAltTickerMeters = new B737PFDAltitudeTickerMeters();
+  var pAltTickerMeters = new B737PFDAltitudeTickerMeters();
   pAltTickerMeters.SetParentRenderObject(this);
   pAltTickerMeters.SetPosition(160.5f,108);
   this.AddGaugeComponent(pAltTickerMeters);
 
   // Create a speed tape
-  B737PFDSpeedTape* pSpeedTape = new B737PFDSpeedTape();
+  var pSpeedTape = new B737PFDSpeedTape();
   pSpeedTape.SetParentRenderObject(this);
   pSpeedTape.SetPosition(8,32);
   this.AddGaugeComponent(pSpeedTape);
 
   // Create a speed ticker
-  B737PFDSpeedTicker* pSpeedTicker = new B737PFDSpeedTicker();
+  var pSpeedTicker = new B737PFDSpeedTicker();
   pSpeedTicker.SetParentRenderObject(this);
   pSpeedTicker.SetPosition(7,90);
   this.AddGaugeComponent(pSpeedTicker);
 
   // Create all other messages and indicators on the PDF
-  B737PFDBackground* pBackground = new B737PFDBackground();
+  var pBackground = new B737PFDBackground();
   pBackground.SetParentRenderObject(this);
   pBackground.SetPosition(0,0);
   this.AddGaugeComponent(pBackground);
@@ -121,7 +121,7 @@ public class B737PFD : Gauge
     base.Render();
   } else {
     // Draw green rectangle in upper left of gauge to show it is loaded (red if X-plane is not yet connected)
-    Gauge::ResetGaugeCoordinateSystem();
+    base.ResetGaugeCoordinateSystem();
     if (avionics_on.V == 0) {
       // Valid dataref: Connection to X-Plane intact
       glColor3ub(COLOR_GREEN);
@@ -139,13 +139,13 @@ public class B737PFD : Gauge
   }
 
   float fps = GetFPS();
-  string buffer = "";
+  CStr buffer = new(5);
 
   if (fps != FLT_MISS) {
     glColor3ub(COLOR_RED);
     buffer = sprintf( "%i",(int) round(fps) );
     this.m_pFontManager.SetSize(m_Font, 5, 5);
-    this.m_pFontManager.Print(m_PhysicalSize.x-15, m_PhysicalSize.y-10, &buffer[0], m_Font);    
+    this.m_pFontManager.Print(m_PhysicalSize.x-15, m_PhysicalSize.y-10, buffer, m_Font);    
   }
   
 }

@@ -69,9 +69,9 @@ public class B737EICASHydP : GaugeComponent
     {
     base.Render();
 
-    float value;
+    float value = 0;
 
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
 
     FltPtr engn_hydp1 = null!;
     FltPtr engn_hydp2 = null!;
@@ -98,11 +98,11 @@ public class B737EICASHydP : GaugeComponent
 
       value /= 1000.0f;
 
-      float R = 14.0F;
-      float minDegrees = 140.0F;
-      float maxDegrees = 40.0F;
+      float R = 14.0f;
+      float minDegrees = 140.0f;
+      float maxDegrees = 40.0f;
 
-      string buf = "";
+      CStr buf = new(10);
 
       int[] degreeV = new int[5];
       degreeV[0] = 140; // 0
@@ -115,8 +115,8 @@ public class B737EICASHydP : GaugeComponent
       if(maxDegrees < minDegrees)
 	maxDegreesUse360 +=360;
 
-      float xcircle, ycircle, radians;
-      GLUquadric *qobj;
+      float xcircle = 0; float ycircle = 0; float radians = 0;
+      GLUquadric qobj = null!;
 
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();
@@ -129,7 +129,7 @@ public class B737EICASHydP : GaugeComponent
       // gauge
       //float percentage = (value + negativeoffset) / (max - min);
       //float degree = minDegrees + ((maxDegreesUse360 - minDegrees) * percentage);
-      int x = (int) min(max(value,0.f),4.f);
+      int x = (int)( (int)((int) min(max(value,0.0f),4.0f)));
       float degreeT = (degreeV[x+1] - degreeV[x]) * (value - x);
       float degree = degreeV[x] + degreeT;
       glBegin(GL_LINE_STRIP);
@@ -149,10 +149,10 @@ public class B737EICASHydP : GaugeComponent
       gluDeleteQuadric(qobj);
 
       // red partial circles + lines
-      int redB1 = 140;
-      int redE1 = 228;
-      int redB2 = 0;
-      int redE2 = 40;
+      int redB1 = (int)( (int)( 140));
+      int redE1 = (int)( (int)( 228));
+      int redB2 = (int)( (int)( 0));
+      int redE2 = (int)( (int)( 40));
       glColor3ub(COLOR_RED);
 	
       qobj = gluNewQuadric();
@@ -184,10 +184,10 @@ public class B737EICASHydP : GaugeComponent
       glEnd();
 
       // yellow partial circles + lines
-      int yellowB1 = 228;
-      int yellowE1 = 260;
-      int yellowB2 = 330;
-      int yellowE2 = 360;
+      int yellowB1 = (int)( (int)( 228));
+      int yellowE1 = (int)( (int)( 260));
+      int yellowB2 = (int)( (int)( 330));
+      int yellowE2 = (int)( (int)( 360));
       glColor3ub(COLOR_YELLOW);
 	
       qobj = gluNewQuadric();
@@ -220,7 +220,7 @@ public class B737EICASHydP : GaugeComponent
 
       m_pFontManager.SetSize(m_Font, 4, 4);
       // unit markers
-      for(int i = 0; i < 5; i++)
+      for(int i = (int)( (int)( 0)); i < 5; i++)
 	{
 	  if (i <= 2 || i == 4)
 	    glColor3ub(COLOR_RED);

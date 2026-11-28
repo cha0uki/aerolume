@@ -69,30 +69,30 @@ public class B737EICASEGT : GaugeComponent
     {
     base.Render();
 
-    float value;
-    int acf_type = m_pDataSource.GetAcfType();
+    float value = 0;
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
     FltPtr engn_egt_c= link_dataref_flt_arr("sim/cockpit2/engine/indicators/EGT_deg_cel",16,-1,0);
     switch (currentEngine)
       {
       case 1:
-	value = *(engn_egt_c+0);
+	value = engn_egt_c[0];
 	if ((acf_type == 2) || (acf_type == 3)) {
 	  engn_egt_c = link_dataref_flt("laminar/B738/engine/eng1_egt",0);
 	  value = engn_egt_c.V;
 	}
 	break;
       case 2: 
-	value = *(engn_egt_c+1) ;
+	value = engn_egt_c[1] ;
 	if ((acf_type == 2) || (acf_type == 3)) {
 	  engn_egt_c = link_dataref_flt("laminar/B738/engine/eng2_egt",0);
 	  value = engn_egt_c.V;
 	}
 	break;
       case 3: 
-	value = *(engn_egt_c+2) ;
+	value = engn_egt_c[2] ;
 	break;
       case 4: 
-	value = *(engn_egt_c+3) ;
+	value = engn_egt_c[3] ;
 	break;
       }
 
@@ -102,14 +102,14 @@ public class B737EICASEGT : GaugeComponent
       FltPtr egt_yellow_limit= link_dataref_flt("sim/aircraft/limits/yellow_hi_EGT",-2);
       FltPtr egt_green_limit= link_dataref_flt("sim/aircraft/limits/green_hi_EGT",-2);
 
-      float R = 16.0F;
-      float min = 0.0F;
-      float max = 1000.0F;
-      float minDegrees = 90.0F;
-      float maxDegrees = 300.0F;
-      float xcircle, ycircle, radians;
-      string buf = "";
-      GLUquadric *qobj;
+      float R = 16.0f;
+      float min = 0.0f;
+      float max = 1000.0f;
+      float minDegrees = 90.0f;
+      float maxDegrees = 300.0f;
+      float xcircle = 0; float ycircle = 0; float radians = 0;
+      CStr buf = new(10);
+      GLUquadric qobj = null!;
 
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();
@@ -153,7 +153,7 @@ public class B737EICASEGT : GaugeComponent
       float degreeyellow = minDegrees + ((maxDegrees - minDegrees) * percentagey);
       glBegin(GL_LINE_STRIP);
       glColor3ub(COLOR_YELLOW);
-      radians = degreeyellow * atan2(0.0f, -1.0f) / 180.f;
+      radians = degreeyellow * atan2(0.0f, -1.0f) / 180.0f;
       xcircle = (R) * sin(radians);
       ycircle = (R) * cos(radians);
       glVertex2f(xcircle, ycircle);
@@ -167,7 +167,7 @@ public class B737EICASEGT : GaugeComponent
       float degreered =  minDegrees + ((maxDegrees - minDegrees) * percentager);
       glBegin(GL_LINE_STRIP);
       glColor3ub(COLOR_RED);
-      radians = degreered * atan2(0.0f, -1.0f) / 180.f;
+      radians = degreered * atan2(0.0f, -1.0f) / 180.0f;
       xcircle = (R) * sin(radians);
       ycircle = (R) * cos(radians);
       glVertex2f(xcircle, ycircle);

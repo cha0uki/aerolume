@@ -61,8 +61,8 @@ public class B737PFDArtificialHorizon : GaugeComponent
     base.Render();
 
     // For drawing circles
-    CircleEvaluator aCircle;
-    string buffer = "";
+    CircleEvaluator aCircle = new();
+    CStr buffer = new(8);
 
     float bigFontSize = 5.0f;
     float lineWidth = 3.0f;
@@ -72,7 +72,7 @@ public class B737PFDArtificialHorizon : GaugeComponent
 
     bool is_captain = (this.GetArg() == 0);
     
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
     
     FltPtr pitch= link_dataref_flt("sim/flightmodel/position/theta",-1);
     FltPtr roll= link_dataref_flt("sim/flightmodel/position/phi",-1);

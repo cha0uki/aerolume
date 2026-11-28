@@ -69,34 +69,34 @@ public class B737EICASN1 : GaugeComponent
     {
     base.Render();
 
-    float value;
-    int rev;
+    float value = 0;
+    int rev = (int)( (int)( 0));
 
     FltPtr engn_n1= link_dataref_flt_arr("sim/flightmodel/engine/ENGN_N1_",16,-1,-1);
     IntP reverser= link_dataref_int_arr("sim/cockpit/warnings/annunciators/reverser_on",8,-1);
     switch (currentEngine)
       {
       case 1: 
-	value = *(engn_n1+0); 
-	rev = *(reverser+0); 
+	value = engn_n1[0]; 
+	rev = (int)(reverser[0]); 
 	break;
       case 2: 
-	value = *(engn_n1+1); 
-	rev = *(reverser+1); 
+	value = engn_n1[1]; 
+	rev = (int)(reverser[1]); 
 	break;
       case 3: 
-	value = *(engn_n1+2); 
-	rev = *(reverser+2); 
+	value = engn_n1[2]; 
+	rev = (int)(reverser[2]); 
 	break;
       case 4: 
-	value = *(engn_n1+3); 
-	rev = *(reverser+3); 
+	value = engn_n1[3]; 
+	rev = (int)(reverser[3]); 
 	break;
       }
 
     if (value != FLT_MISS) {
 
-      int acf_type = m_pDataSource.GetAcfType();
+      int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
 
       FltPtr n1_red_limit= link_dataref_flt("sim/aircraft/limits/red_hi_N1",-2);
 
@@ -113,17 +113,17 @@ public class B737EICASN1 : GaugeComponent
 	n1_green_limit = link_dataref_flt("sim/aircraft/limits/green_hi_N1",-2);
       }
 
-      float R = 16.0F;
-      float min = 0.0F;
+      float R = 16.0f;
+      float min = 0.0f;
 
-      float max_red;
+      float max_red = 0;
       if (n1_red_limit.V != FLT_MISS) {
 	max_red = n1_red_limit.V;
       } else {
-	max_red = 105.0F;
+	max_red = 105.0f;
       }
 
-      float max_green;
+      float max_green = 0;
       if (n1_green_limit.V != FLT_MISS) {
 	if (acf_type == 3) {
 	  max_green = 100.0f * n1_green_limit.V;
@@ -131,14 +131,14 @@ public class B737EICASN1 : GaugeComponent
 	  max_green = n1_green_limit.V;
 	}
       } else {
-	max_green = 98.0F;
+	max_green = 98.0f;
       }
 
-      float minDegrees = 90.0F;
-      float maxDegrees = 300.0F;
-      float xcircle, ycircle, radians;
-      string buf = "";
-      GLUquadric *qobj;
+      float minDegrees = 90.0f;
+      float maxDegrees = 300.0f;
+      float xcircle = 0; float ycircle = 0; float radians = 0;
+      CStr buf = new(10);
+      GLUquadric qobj = null!;
 
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();
@@ -178,7 +178,7 @@ public class B737EICASN1 : GaugeComponent
       float percentageg = max_green / (max_red - min) ;
       float degreegreen = minDegrees + ((maxDegrees - minDegrees) * percentageg);
       glColor3ub(COLOR_GREEN);
-      radians = degreegreen * atan2(0.0f, -1.0f) / 180.f;
+      radians = degreegreen * atan2(0.0f, -1.0f) / 180.0f;
       glBegin(GL_LINE_STRIP);
       xcircle = (R) * sin(radians);
       ycircle = (R) * cos(radians);
@@ -209,7 +209,7 @@ public class B737EICASN1 : GaugeComponent
       float degreered =  minDegrees + ((maxDegrees - minDegrees) * percentager);
       glColor3ub(COLOR_RED);
       glBegin(GL_LINE_STRIP);
-      radians = degreered * atan2(0.0f, -1.0f) / 180.f;
+      radians = degreered * atan2(0.0f, -1.0f) / 180.0f;
       xcircle = (R) * sin(radians);
       ycircle = (R) * cos(radians);
       glVertex2f(xcircle, ycircle);
@@ -220,7 +220,7 @@ public class B737EICASN1 : GaugeComponent
 
       // unit markers
       m_pFontManager.SetSize(m_Font, 4, 4);
-      float percentagev, degreev;
+      float percentagev = 0; float degreev = 0;
       for(float xs = 0; xs <= max_red; xs += 10)
 	{
 	  percentagev = xs / (max_red - min) ;
@@ -228,7 +228,7 @@ public class B737EICASN1 : GaugeComponent
 	  glLineWidth(2.0f);
 	  glColor3ub(COLOR_WHITE);
 	  glBegin(GL_LINE_STRIP);
-	  radians = degreev * atan2(0.0f, -1.0f) / 180.f;
+	  radians = degreev * atan2(0.0f, -1.0f) / 180.0f;
 	  xcircle = (R) * sin(radians);
 	  ycircle = (R) * cos(radians);
 	  glVertex2f(xcircle, ycircle);

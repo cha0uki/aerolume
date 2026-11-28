@@ -72,7 +72,7 @@ public class B737EICASBackground : GaugeComponent
     IntP oilpress1= link_dataref_int_arr("sim/cockpit/warnings/annunciators/oil_pressure_low",8,0);
     IntP oilpress2= link_dataref_int_arr("sim/cockpit/warnings/annunciators/oil_pressure_low",8,1);
 
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
 
     FltPtr valve1 = null!;
     FltPtr valve2 = null!;
@@ -134,10 +134,10 @@ public class B737EICASBackground : GaugeComponent
 
 	
     m_pFontManager.SetSize(m_Font,6,6);
-    string buf = "";
+    CStr buf = new(50);
  
     if (time.V != FLT_MISS) {
-      int fps = (int) 1.0f / time.V;
+      int fps = (int)( (int)((int) 1.0f / time.V));
       if (fps > 0) {
 	buf = sprintf( "%i", fps);
       }
@@ -186,7 +186,7 @@ public class B737EICASBackground : GaugeComponent
     m_pFontManager.SetSize(m_Font, 5, 5);
     m_pFontManager.Print(75, 190, "TAT", m_Font);
     if (tat.V != FLT_MISS) {
-      int itat = (int) tat.V;
+      int itat = (int)( (int)((int) tat.V));
       if (itat > 0) {
 	buf = sprintf( "+%i c", itat);
       } else {

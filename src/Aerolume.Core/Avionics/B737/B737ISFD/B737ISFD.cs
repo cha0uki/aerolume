@@ -51,44 +51,44 @@ public class B737ISFD : Gauge
 
   // Create a heading indicator
 
-  B737ISFDHeadingIndicator* pHeadingIndicator = new B737ISFDHeadingIndicator();
+  var pHeadingIndicator = new B737ISFDHeadingIndicator();
   pHeadingIndicator.SetParentRenderObject(this);
   pHeadingIndicator.SetPosition(17,0);
   this.AddGaugeComponent(pHeadingIndicator);
 
   // Create an artficial horizon
-  B737ISFDArtificialHorizon* pHorizon = new B737ISFDArtificialHorizon();
+  var pHorizon = new B737ISFDArtificialHorizon();
   pHorizon.SetParentRenderObject(this);
   pHorizon.SetPosition(17,15);
   this.AddGaugeComponent(pHorizon);
 
   // Create an altitude tape
-  B737ISFDAltitudeTape* pAltTape = new B737ISFDAltitudeTape();
+  var pAltTape = new B737ISFDAltitudeTape();
   pAltTape.SetParentRenderObject(this);
   pAltTape.SetPosition(80,0);
   this.AddGaugeComponent(pAltTape);
 
   // Create an altitude ticker
-  B737ISFDAltitudeTicker* pAltTicker = new B737ISFDAltitudeTicker();
+  var pAltTicker = new B737ISFDAltitudeTicker();
   pAltTicker.SetParentRenderObject(this);
   pAltTicker.SetPosition(74,39);
   this.AddGaugeComponent(pAltTicker);
   
   // Create a speed tape
-  B737ISFDSpeedTape* pSpeedTape = new B737ISFDSpeedTape();
+  var pSpeedTape = new B737ISFDSpeedTape();
   pSpeedTape.SetParentRenderObject(this);
   pSpeedTape.SetPosition(0,0);
   this.AddGaugeComponent(pSpeedTape);
 
 
   // Create a speed ticker
-  B737ISFDSpeedTicker* pSpeedTicker = new B737ISFDSpeedTicker();
+  var pSpeedTicker = new B737ISFDSpeedTicker();
   pSpeedTicker.SetParentRenderObject(this);
   pSpeedTicker.SetPosition(0,39);
   this.AddGaugeComponent(pSpeedTicker);
 
   // Create all other messages and indicators on the ISFD
-  B737ISFDBackground* pBackground = new B737ISFDBackground();
+  var pBackground = new B737ISFDBackground();
   pBackground.SetParentRenderObject(this);
   pBackground.SetPosition(17,87);
   this.AddGaugeComponent(pBackground);

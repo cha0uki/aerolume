@@ -69,9 +69,9 @@ public class B737EICASVib : GaugeComponent
     {
     base.Render();
 
-    float value;
-    string buf = "";
-    int acf_type = m_pDataSource.GetAcfType();
+    float value = 0;
+    CStr buf = new(10);
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
 
     FltPtr engn_vibration1 = null!;
     FltPtr engn_vibration2 = null!;
@@ -96,20 +96,20 @@ public class B737EICASVib : GaugeComponent
 	
     if (value != FLT_MISS) {
 
-      float R = 14.0F;
-      float min = 0.F;
-      float max = 5.0F;
-      float minDegrees = 220.0F;
-      float maxDegrees = 110.0F;
+      float R = 14.0f;
+      float min = 0.0f;
+      float max = 5.0f;
+      float minDegrees = 220.0f;
+      float maxDegrees = 110.0f;
       float maxDegreesUse360 = maxDegrees;
       if(maxDegrees < minDegrees)
 	maxDegreesUse360 +=360;
       float negativeoffset=0;
       if(min < 0)
-	negativeoffset= min*-1.0F;
+	negativeoffset= min*-1.0f;
 
-      float xcircle, ycircle, radians;
-      GLUquadric *qobj;
+      float xcircle = 0; float ycircle = 0; float radians = 0;
+      GLUquadric qobj = null!;
 
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();
@@ -144,7 +144,7 @@ public class B737EICASVib : GaugeComponent
 
       // unit markers
       m_pFontManager.SetSize(m_Font, 4, 4);
-      float percentagev, degreev;
+      float percentagev = 0; float degreev = 0;
       for(float xs = min; xs <= max; xs += 1)
 	{
 	  percentagev = (xs+negativeoffset) / (max-min) ;

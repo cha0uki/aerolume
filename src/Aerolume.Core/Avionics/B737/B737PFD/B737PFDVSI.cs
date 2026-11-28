@@ -65,12 +65,12 @@ public class B737PFDVSI : GaugeComponent
     // Call base class to setup viewport and projection
     base.Render();
 
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
 
     // Save matrix
     glMatrixMode(GL_MODELVIEW);
       
-    string buffer = "";
+    CStr buffer = new(6);
     float bigFontSize = 5.0f;
     float fontSize = 4.0f;
     float lineWidth = 3.0f;
@@ -132,14 +132,14 @@ public class B737PFDVSI : GaugeComponent
       if ( (vertical_speed.V < -199.0f) && (vertical_speed.V > -9999.0f) )
 	{
 	  buffer = sprintf( "%05d", (int) vertical_speed.V);
-	  m_pFontManager.Print( -0.5f, 3.5f , &buffer[0], m_Font);
+	  m_pFontManager.Print( -0.5f, 3.5f , buffer, m_Font);
 	}
       else
 	{
 	  if ( (vertical_speed.V > 199.0f) && (vertical_speed.V < 9999.0f) )
 	    {
 	      buffer = sprintf( "%04d", (int) vertical_speed.V);
-	      m_pFontManager.Print( 1.0f, 103.5f , &buffer[0], m_Font);
+	      m_pFontManager.Print( 1.0f, 103.5f , buffer, m_Font);
 	    }
 	}
       
@@ -150,7 +150,7 @@ public class B737PFDVSI : GaugeComponent
       m_pFontManager.Print( 2.0f, VSpeedToNeedle(-2000.0f)-1.5f,"2-",m_Font);
       m_pFontManager.Print( 2.0f, VSpeedToNeedle(-6000.0f)-1.5f,"6-",m_Font);
 
-      float pos;
+      float pos = 0;
       glLineWidth(lineWidth);
       pos = 0.5f*(VSpeedToNeedle(0.0f) + VSpeedToNeedle(1000.0f));
       glBegin(GL_LINES);
@@ -232,15 +232,15 @@ public class B737PFDVSI : GaugeComponent
 
     public float VSpeedToNeedle(float vspd)
     {
-    float needle;
+    float needle = 0;
     float avspd = fabs(vspd);
 
     if (avspd < 1000.0f) {
-      needle = avspd/1000.0f * 10.f/22.f * m_MaxNeedleDeflection;
+      needle = avspd/1000.0f * 10.0f/22.0f * m_MaxNeedleDeflection;
     } else if (avspd < 2000.0f) {
-      needle = ((avspd-1000.f)/1000.0f * 7.f/22.f + 10.f/22.f) * m_MaxNeedleDeflection;
+      needle = ((avspd-1000.0f)/1000.0f * 7.0f/22.0f + 10.0f/22.0f) * m_MaxNeedleDeflection;
     } else if (avspd < 6000.0f) {
-      needle = ((avspd-2000.f)/4000.0f * 5.f/22.f + 17.f/22.f) * m_MaxNeedleDeflection;
+      needle = ((avspd-2000.0f)/4000.0f * 5.0f/22.0f + 17.0f/22.0f) * m_MaxNeedleDeflection;
     } else {
       needle = m_MaxNeedleDeflection;
     }

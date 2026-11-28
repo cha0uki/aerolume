@@ -57,7 +57,7 @@ public class B737ISFDHeadingIndicator : GaugeComponent
     // Call base class to setup viewport and projection
     base.Render();
 
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
 
     /*
       A few general notes:
@@ -84,10 +84,10 @@ public class B737ISFDHeadingIndicator : GaugeComponent
     float littleFontSize = 3.5f;
     float lineWidth = 3.0f;
 
-    string buffer = "";
+    CStr buffer = new(32);
 
     // The x-position of the font (depends on the number of characters in the heading)
-    float fontx;
+    float fontx = 0;
 
     // What's the heading?
     FltPtr heading_mag= link_dataref_flt("sim/flightmodel/position/mag_psi",-1);
@@ -117,7 +117,7 @@ public class B737ISFDHeadingIndicator : GaugeComponent
       glLineWidth( lineWidth*1.25f );
 
       // Set up the circle
-      CircleEvaluator aCircle;
+      CircleEvaluator aCircle = new();
       aCircle.SetRadius(radius);
       aCircle.SetArcStartEnd(300,60);
       aCircle.SetDegreesPerPoint(5);
@@ -154,7 +154,7 @@ public class B737ISFDHeadingIndicator : GaugeComponent
       fontx = -bigFontSize*1.5f;
   
       m_pFontManager.SetSize(m_Font, bigFontSize, bigFontSize );
-      m_pFontManager.Print( fontx, radius+6.0f,&buffer[0], m_Font ); 
+      m_pFontManager.Print( fontx, radius+6.0f,buffer, m_Font ); 
 
       // Figure out the nearest heading that's a multiple of 10
       float nearestTen = (float)( (int) heading_mag.V - (int) heading_mag.V % 10);
@@ -166,13 +166,13 @@ public class B737ISFDHeadingIndicator : GaugeComponent
       glRotatef(-40*indicatorDegreesPerTrueDegrees,0,0,-1);
 
       // Now draw lines 5 virtual degrees apart around the perimeter of the circle
-      for(int i = (int) nearestTen - 40; i<= (int) nearestTen+40; i+=5)
+      for(int i = (int)( (int)((int) nearestTen - 40)); i<= (int) nearestTen+40; i+=5)
 	{
 	  // The length of the tickmarks on the compass rose
-	  float tickLength;
+	  float tickLength = 0;
 
 	  // Make sure the display heading is between 0 and 360
-	  int displayHeading = (i+720)%360;
+	  int displayHeading = (int)( (int)((i+720)%360));
 
 	  //printf("%i \n",displayHeading);
 
@@ -191,7 +191,7 @@ public class B737ISFDHeadingIndicator : GaugeComponent
 		    fontx = -bigFontSize/2;
 
 		  m_pFontManager.SetSize(m_Font, bigFontSize, bigFontSize);
-		  m_pFontManager.Print(fontx, radius-tickLength-bigFontSize-1, &buffer[0], m_Font );
+		  m_pFontManager.Print(fontx, radius-tickLength-bigFontSize-1, buffer, m_Font );
 		}
 	      else
 		{
@@ -201,7 +201,7 @@ public class B737ISFDHeadingIndicator : GaugeComponent
 		    fontx = -littleFontSize/2;
 
 		  m_pFontManager.SetSize(m_Font, littleFontSize, littleFontSize);
-		  m_pFontManager.Print(fontx, radius-tickLength-littleFontSize-1, &buffer[0], m_Font );
+		  m_pFontManager.Print(fontx, radius-tickLength-littleFontSize-1, buffer, m_Font );
 		}
 
 	    }

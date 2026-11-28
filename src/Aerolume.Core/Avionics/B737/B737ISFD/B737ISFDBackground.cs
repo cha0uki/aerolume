@@ -58,10 +58,10 @@ public class B737ISFDBackground : GaugeComponent
     // Call base class to setup viewport and projection
     base.Render();
 
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
 
-    string buffer = ""; // temporary buffer for text
-    memset(buffer,0,sizeof(buffer));
+    CStr buffer = new(12); // temporary buffer for text
+    buffer.Clear();
     
     float fontHeight = 6;
     float fontWidth = 5;
@@ -107,10 +107,10 @@ public class B737ISFDBackground : GaugeComponent
     // Plot ISFD Mode
     if ((isfd_horizontal.V==1) && (isfd_vertical.V==1)) {
       buffer = "APP";
-      m_pFontManager.Print(m_PhysicalSize.x*0.03f,m_PhysicalSize.y*0.2f, &buffer[0], m_Font);
+      m_pFontManager.Print(m_PhysicalSize.x*0.03f,m_PhysicalSize.y*0.2f, buffer, m_Font);
     } else if (isfd_horizontal.V==1) {
       buffer = "BCRS";
-      m_pFontManager.Print(m_PhysicalSize.x*0.03f,m_PhysicalSize.y*0.2f, &buffer[0], m_Font);
+      m_pFontManager.Print(m_PhysicalSize.x*0.03f,m_PhysicalSize.y*0.2f, buffer, m_Font);
     }
     
     // Plot dialed barometric pressure in In Hg
@@ -125,15 +125,15 @@ public class B737ISFDBackground : GaugeComponent
     if (stdby_pressure.V != FLT_MISS) {
       if (is_std) {
 	buffer = "STD";
-	m_pFontManager.Print(m_PhysicalSize.x*0.77f,m_PhysicalSize.y*0.2f, &buffer[0], m_Font);
+	m_pFontManager.Print(m_PhysicalSize.x*0.77f,m_PhysicalSize.y*0.2f, buffer, m_Font);
       } else {
 	m_pFontManager.SetSize(m_Font, fontWidth*0.9f, fontHeight*0.9f);
 	if (stdby_pressure_mode.V == 1) {
 	  buffer = sprintf( "%4.0f HPA", stdby_pressure.V/0.029530f);
-	  m_pFontManager.Print(m_PhysicalSize.x*0.51f,m_PhysicalSize.y*0.2f, &buffer[0], m_Font);
+	  m_pFontManager.Print(m_PhysicalSize.x*0.51f,m_PhysicalSize.y*0.2f, buffer, m_Font);
 	} else {
 	  buffer = sprintf( "%4.2f IN", stdby_pressure.V);
-	  m_pFontManager.Print(m_PhysicalSize.x*0.57f,m_PhysicalSize.y*0.2f, &buffer[0], m_Font);
+	  m_pFontManager.Print(m_PhysicalSize.x*0.57f,m_PhysicalSize.y*0.2f, buffer, m_Font);
 	}
       }
     }

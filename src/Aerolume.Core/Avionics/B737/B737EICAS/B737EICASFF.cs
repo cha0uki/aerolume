@@ -69,16 +69,16 @@ public class B737EICASFF : GaugeComponent
     {
     base.Render();
 
-    float value;
+    float value = 0;
 
     FltPtr engn_ff= link_dataref_flt_arr("sim/flightmodel/engine/ENGN_FF_",16,-1,-2);
 
     switch (currentEngine)
       {
-      case 1: value = *(engn_ff+0); break;
-      case 2: value = *(engn_ff+1); break;
-      case 3: value = *(engn_ff+2); break;
-      case 4: value = *(engn_ff+3); break;
+      case 1: value = engn_ff[0]; break;
+      case 2: value = engn_ff[1]; break;
+      case 3: value = engn_ff[2]; break;
+      case 4: value = engn_ff[3]; break;
       }
 
     if (value != FLT_MISS) {
@@ -89,14 +89,14 @@ public class B737EICASFF : GaugeComponent
       if (value > 12)
 	value = 12;
 
-      float R = 14.0F;
-      float min = 0.0F;
-      float max = 12.0F;
-      float minDegrees = 90.0F;
-      float maxDegrees = 320.0F;
-      float xcircle, ycircle, radians;
-      string buf = "";
-      GLUquadric *qobj;
+      float R = 14.0f;
+      float min = 0.0f;
+      float max = 12.0f;
+      float minDegrees = 90.0f;
+      float maxDegrees = 320.0f;
+      float xcircle = 0; float ycircle = 0; float radians = 0;
+      CStr buf = new(10);
+      GLUquadric qobj = null!;
 
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();
@@ -131,7 +131,7 @@ public class B737EICASFF : GaugeComponent
 
       // unit markers
       m_pFontManager.SetSize(m_Font, 4, 4);
-      float percentagev, degreev;
+      float percentagev = 0; float degreev = 0;
       for(float xs = 0; xs <= max; xs += 2)
 	{
 	  percentagev = xs / (max - min) ;
@@ -139,7 +139,7 @@ public class B737EICASFF : GaugeComponent
 	  glLineWidth(2.0f);
 	  glColor3ub(COLOR_WHITE);
 	  glBegin(GL_LINE_STRIP);
-	  radians = degreev * atan2(0.0f, -1.0f) / 180.f;
+	  radians = degreev * atan2(0.0f, -1.0f) / 180.0f;
 	  xcircle = (R) * sin(radians);
 	  ycircle = (R) * cos(radians);
 	  glVertex2f(xcircle, ycircle);

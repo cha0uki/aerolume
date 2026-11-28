@@ -57,7 +57,7 @@ public class B737ISFDAltitudeTape : GaugeComponent
     // Call base class to setup viewport and projection
     base.Render();
    
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
  
     // Get the barometric altitude (feet)
     FltPtr pressure_altitude = null!;
@@ -69,7 +69,7 @@ public class B737ISFDAltitudeTape : GaugeComponent
 
     if (pressure_altitude.V != FLT_MISS) {
 
-      int alt = (int) pressure_altitude.V;
+      int alt = (int)( (int)((int) pressure_altitude.V));
       
       // Save matrix
       glMatrixMode(GL_MODELVIEW);
@@ -103,10 +103,10 @@ public class B737ISFDAltitudeTape : GaugeComponent
 
       m_pFontManager.SetSize(m_Font, fontWidth, fontHeight);
 
-      string buffer = "";
-      memset(buffer,0,sizeof(buffer));
+      CStr buffer = new(10);
+      buffer.Clear();
 
-      int nextHighestAlt = (alt/100)*100;
+      int nextHighestAlt = (int)( (int)((alt/100)*100));
      
       if (nextHighestAlt < alt)
 	nextHighestAlt += 100;
@@ -123,13 +123,13 @@ public class B737ISFDAltitudeTape : GaugeComponent
       glLineWidth(lineWidth);
 
       float i = 0; // counter
-      int tickAlt; // speed represented by tick mark
-      int charAlt; // speed for computing text digits
+      int tickAlt = (int)( (int)( 0)); // speed represented by tick mark
+      int charAlt = (int)( (int)( 0)); // speed for computing text digits
 
       // Draw ticks up from the center
       for (i = 0; i <= ((m_PhysicalSize.y/2) / tickSpacing) + 1; i += 1.0f)
 	{
-	  tickAlt = nextHighestAlt + (int)(i*100.0f);
+	  tickAlt = (int)(nextHighestAlt + (int)(i*100.0f));
 	  tickLocation = (m_PhysicalSize.y/2) + i*tickSpacing + vertOffset - shifty;
 	  float texty = tickLocation - fontHeight / 2;
 
@@ -143,7 +143,7 @@ public class B737ISFDAltitudeTape : GaugeComponent
 
 	  if( (tickAlt % 200)==0 )
 	    {
-	      charAlt = tickAlt;
+	      charAlt = (int)(tickAlt);
 	      bool hunk = false;
 	      bool tenk = false;
 	      bool onek = false;
@@ -154,7 +154,7 @@ public class B737ISFDAltitudeTape : GaugeComponent
 		{
 		  buffer = sprintf( "%i", abs(charAlt)/100000);
 		  m_pFontManager.Print(fontIndent - fontWidth, texty, buffer, m_Font);
-		  charAlt = charAlt-100000*(int)(charAlt/100000);
+		  charAlt = (int)(charAlt-100000*(int)(charAlt/100000));
 		  
 		  hunk = true;
 		  zero = false;
@@ -165,7 +165,7 @@ public class B737ISFDAltitudeTape : GaugeComponent
 		{
 		  buffer = sprintf( "%i", abs(charAlt)/10000);
 		  m_pFontManager.Print(fontIndent, texty, buffer, m_Font);
-		  charAlt = charAlt-10000*(int)(charAlt/10000);
+		  charAlt = (int)(charAlt-10000*(int)(charAlt/10000));
 		  
 		  tenk = true;
 		  zero = false;
@@ -173,19 +173,19 @@ public class B737ISFDAltitudeTape : GaugeComponent
 	      else if(hunk)
 		{
 		  buffer[0] = '0';
-		  m_pFontManager.Print(fontIndent, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent, texty, buffer, m_Font);
 		}
 
 	      // 1000's
 	      if(abs(charAlt) >= 1000)
 		{
 		  buffer = sprintf( "%i", abs(charAlt)/1000);
-		  m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
 		  if (charAlt < 0) {
 		    buffer[0] = '-';
-		    m_pFontManager.Print(fontIndent, texty, &buffer[0], m_Font);
+		    m_pFontManager.Print(fontIndent, texty, buffer, m_Font);
 		  }
-		  charAlt = charAlt-1000*(int)(charAlt/1000);
+		  charAlt = (int)(charAlt-1000*(int)(charAlt/1000));
 
 		  onek = true;
 		  zero = false;
@@ -193,34 +193,34 @@ public class B737ISFDAltitudeTape : GaugeComponent
 	      else if(hunk || tenk)
 		{
 		  buffer[0] = '0';
-		  m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
 		}
 
 	      // 100's
 	      if(abs(charAlt) >= 100)
 		{
 		  buffer = sprintf( "%i", abs(charAlt)/100);
-		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, buffer, m_Font);
 		  if ((charAlt < 0) && (!onek)) {
 		    buffer[0] = '-';
-		    m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
+		    m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
 		  }
-		  charAlt = charAlt-100*(int)(charAlt/100);
+		  charAlt = (int)(charAlt-100*(int)(charAlt/100));
 		  zero = false;
 		}
 	      else if(hunk || tenk || onek)
 		{
 		  buffer[0] = '0';
-		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, buffer, m_Font);
 		}
 
 	      if (!zero) {
 		buffer[0] = '0';
-		m_pFontManager.Print(fontIndent + fontWidth*3, texty, &buffer[0], m_Font);
+		m_pFontManager.Print(fontIndent + fontWidth*3, texty, buffer, m_Font);
 	      }
 
 	      buffer[0] = '0';
-	      m_pFontManager.Print(fontIndent + fontWidth*4, texty, &buffer[0], m_Font);
+	      m_pFontManager.Print(fontIndent + fontWidth*4, texty, buffer, m_Font);
 
 	    }
 	}
@@ -228,7 +228,7 @@ public class B737ISFDAltitudeTape : GaugeComponent
       // Draw ticks down from the center
       for (i = 1; i <= ((m_PhysicalSize.y/2) / tickSpacing) + 1; i += 1.0f)
 	{
-	  tickAlt = nextHighestAlt - (int)(i*100);
+	  tickAlt = (int)(nextHighestAlt - (int)(i*100));
 	  tickLocation = (m_PhysicalSize.y/2) - ( (i-1) * tickSpacing) - (tickSpacing - vertOffset) - shifty;
 	  float texty = tickLocation - fontHeight / 2;
 
@@ -242,7 +242,7 @@ public class B737ISFDAltitudeTape : GaugeComponent
 	    
 	  if( (tickAlt % 200)==0 )
 	    {
-	      charAlt = tickAlt;
+	      charAlt = (int)(tickAlt);
 	      bool hunk = false;
 	      bool tenk = false;
 	      bool onek = false;
@@ -253,7 +253,7 @@ public class B737ISFDAltitudeTape : GaugeComponent
 		{
 		  buffer = sprintf( "%i", abs(charAlt)/100000);
 		  m_pFontManager.Print(fontIndent - fontWidth, texty, buffer, m_Font);
-		  charAlt = charAlt-100000*(int)(charAlt/100000);
+		  charAlt = (int)(charAlt-100000*(int)(charAlt/100000));
 
 		  hunk = true;
 		  zero = false;
@@ -264,7 +264,7 @@ public class B737ISFDAltitudeTape : GaugeComponent
 		{
 		  buffer = sprintf( "%i", abs(charAlt)/10000);
 		  m_pFontManager.Print(fontIndent, texty, buffer, m_Font);
-		  charAlt = charAlt-10000*(int)(charAlt/10000);
+		  charAlt = (int)(charAlt-10000*(int)(charAlt/10000));
 
 		  tenk = true;
 		  zero = false;
@@ -272,19 +272,19 @@ public class B737ISFDAltitudeTape : GaugeComponent
 	      else if(hunk)
 		{
 		  buffer[0] = '0';
-		  m_pFontManager.Print(fontIndent, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent, texty, buffer, m_Font);
 		}
 
 	      // 1000's
 	      if(abs(charAlt) >= 1000)
 		{
 		  buffer = sprintf( "%i", abs(charAlt)/1000);
-		  m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
 		  if (charAlt < 0) {
 		    buffer[0] = '-';
-		    m_pFontManager.Print(fontIndent, texty, &buffer[0], m_Font);
+		    m_pFontManager.Print(fontIndent, texty, buffer, m_Font);
 		  }
-		  charAlt = charAlt-1000*(int)(charAlt/1000);
+		  charAlt = (int)(charAlt-1000*(int)(charAlt/1000));
 
 		  onek = true;
 		  zero = false;
@@ -292,34 +292,34 @@ public class B737ISFDAltitudeTape : GaugeComponent
 	      else if(hunk || tenk)
 		{
 		  buffer[0] = '0';
-		  m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
 		}
 
 	      // 100's
 	      if(abs(charAlt) >= 100)
 		{
 		  buffer = sprintf( "%i", abs(charAlt)/100);
-		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, buffer, m_Font);
 		  if ((charAlt < 0) && (!onek)) {
 		    buffer[0] = '-';
-		    m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
+		    m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
 		  }
-		  charAlt = charAlt-100*(int)(charAlt/100);
+		  charAlt = (int)(charAlt-100*(int)(charAlt/100));
 		  zero = false;
 		}
 	      else if(hunk || tenk || onek)
 		{
 		  buffer[0] = '0';
-		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, buffer, m_Font);
 		}
 
 	      if (!zero) {
 		buffer[0] = '0';
-		m_pFontManager.Print(fontIndent + fontWidth*3, texty, &buffer[0], m_Font);
+		m_pFontManager.Print(fontIndent + fontWidth*3, texty, buffer, m_Font);
 	      }
 
 	      buffer[0] = '0';
-	      m_pFontManager.Print(fontIndent + fontWidth*4, texty, &buffer[0], m_Font);
+	      m_pFontManager.Print(fontIndent + fontWidth*4, texty, buffer, m_Font);
 	    }
 	}
       

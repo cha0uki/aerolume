@@ -69,39 +69,39 @@ public class B737EICASOilP : GaugeComponent
     {
     base.Render();
 
-    float value;
+    float value = 0;
 
     /* oil pressure comes in psi/100 */
     FltPtr engn_oilpressure= link_dataref_flt_arr("sim/flightmodel/engine/ENGN_oil_press",16,-1,-2);
 
     switch (currentEngine)
       {
-      case 1: value = *(engn_oilpressure+0); break;
-      case 2: value = *(engn_oilpressure+1); break;
-      case 3: value = *(engn_oilpressure+2); break;
-      case 4: value = *(engn_oilpressure+3); break;
+      case 1: value = engn_oilpressure[0]; break;
+      case 2: value = engn_oilpressure[1]; break;
+      case 3: value = engn_oilpressure[2]; break;
+      case 4: value = engn_oilpressure[3]; break;
       }
 
     if (value != FLT_MISS) {
 
-      float R = 14.0F;
-      float min = 0.0F;
-      float max = 100.0F;
-      float minDegrees = 120.0F;
-      float maxDegrees = 60.0F; //5.0F;
+      float R = 14.0f;
+      float min = 0.0f;
+      float max = 100.0f;
+      float minDegrees = 120.0f;
+      float maxDegrees = 60.0f; //5.0f;
       float yellowstripevalue = 30;
       float redstripevalue = 15;
 
       float negativeoffset=0;
       if(min < 0)
-	negativeoffset= min*-1.0F;
+	negativeoffset= min*-1.0f;
 
       float maxDegreesUse360 = maxDegrees;
       if(maxDegrees < minDegrees)
 	maxDegreesUse360 +=360;
 
-      float xcircle, ycircle, radians;
-      GLUquadric *qobj;
+      float xcircle = 0; float ycircle = 0; float radians = 0;
+      GLUquadric qobj = null!;
 
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();
@@ -176,7 +176,7 @@ public class B737EICASOilP : GaugeComponent
       glEnd();
 
       // unit markers
-      float percentagev, degreev;
+      float percentagev = 0; float degreev = 0;
       for(float xs = min; xs <= max; xs += 50)
 	{
 	  percentagev = (xs+negativeoffset) / (max-min) ;

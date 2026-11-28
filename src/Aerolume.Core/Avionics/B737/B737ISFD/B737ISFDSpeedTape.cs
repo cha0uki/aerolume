@@ -65,20 +65,20 @@ public class B737ISFDSpeedTape : GaugeComponent
     if (speed_knots.V != FLT_MISS) {
 
       // Speed for integer calculations
-      int ias_int = (int) speed_knots.V;
+      int ias_int = (int)( (int)((int) speed_knots.V));
       float ias_flt = speed_knots.V;
       
       // The speed tape doesn't display speeds < 30 or > 999
       /* if(ias_flt < 10.0f)
 	 {
 	 ias_flt = 10.0f;
-	 ias_int = 10;
+	 ias_int = (int)( 10);
 	 } */
   
       if(ias_flt > 999.0f)
 	{
 	  ias_flt = 999.0f;
-	  ias_int = 999;
+	  ias_int = (int)( 999);
 	}
 
       // Save matrix
@@ -113,18 +113,18 @@ public class B737ISFDSpeedTape : GaugeComponent
 
       m_pFontManager.SetSize(m_Font, fontHeight, fontWidth);
 
-      string buffer = "";
-      string buffer2 = "";
-      memset(buffer,0,sizeof(buffer));
-      memset(buffer2,0,sizeof(buffer));
+      CStr buffer = new(10);
+      CStr buffer2 = new(10);
+      buffer.Clear();
+      buffer2.Clear();
 
-      int nextHighestIAS = (ias_int/10)*10;
+      int nextHighestIAS = (int)( (int)((ias_int/10)*10));
 
       if (nextHighestIAS < ias_int)
 	nextHighestIAS += 10;
 
       // The vertical offset is how high in physical units the next highest 10's
-      // airspeed is above the arrow. For airspeeds divisible by 10, this is 0.f I.e. 120, 130
+      // airspeed is above the arrow. For airspeeds divisible by 10, this is 0.0f I.e. 120, 130
       // etc. are all aligned with the arrow
       float vertOffset = (float) nextHighestIAS - ias_flt;
   
@@ -135,13 +135,13 @@ public class B737ISFDSpeedTape : GaugeComponent
       glLineWidth(lineWidth);
 
       float i = 0; // counter
-      int tickSpeed; // speed represented by tick mark
-      int charSpd; // speed for computing text digits
+      int tickSpeed = (int)( (int)( 0)); // speed represented by tick mark
+      int charSpd = (int)( (int)( 0)); // speed for computing text digits
 
       // Draw ticks up from the center
       for (i = 0; i <= ((m_PhysicalSize.y/2) / tickSpacing) + 1; i += 1.0f)
 	{
-	  tickSpeed = nextHighestIAS + (int)(i*10.0f);
+	  tickSpeed = (int)(nextHighestIAS + (int)(i*10.0f));
 	  tickLocation = (m_PhysicalSize.y/2) + i*tickSpacing+vertOffset - shifty;
     
 	  // do not draw negative tick speeds
@@ -165,20 +165,20 @@ public class B737ISFDSpeedTape : GaugeComponent
 	      {
 		float texty = tickLocation - fontHeight / 2;
 
-		charSpd = tickSpeed;
+		charSpd = (int)(tickSpeed);
 
 		if(charSpd >= 100)
 		  {
 		    // 100's
 		    //_itoa( charSpd / 100, buffer, 10);
 		    buffer = sprintf( "%i", charSpd/100);
-		    m_pFontManager.Print(fontIndent, texty, &buffer[0], m_Font);
-		    charSpd = charSpd-100*(int)(charSpd/100);
+		    m_pFontManager.Print(fontIndent, texty, buffer, m_Font);
+		    charSpd = (int)(charSpd-100*(int)(charSpd/100));
 	    
 		    // draw second digit if tickSpeed is multiplier of 100
 		    if (charSpd == 0) {
 		      buffer = sprintf( "%i", charSpd/10);
-		      m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
+		      m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
 		    }
 		  }
 
@@ -187,12 +187,12 @@ public class B737ISFDSpeedTape : GaugeComponent
 		    // 10's
 		    //_itoa( charSpd / 10, buffer, 10);
 		    buffer = sprintf( "%i", charSpd/10);
-		    m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
-		    charSpd = charSpd-10*(int)(charSpd/10);
+		    m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
+		    charSpd = (int)(charSpd-10*(int)(charSpd/10));
 		  }
 	
 		buffer = sprintf( "%i", 0);
-		m_pFontManager.Print(fontIndent + fontWidth*2, texty, &buffer[0], m_Font);
+		m_pFontManager.Print(fontIndent + fontWidth*2, texty, buffer, m_Font);
 	      }
     
 	  }
@@ -202,7 +202,7 @@ public class B737ISFDSpeedTape : GaugeComponent
       // Draw ticks down from the center
       for (i = 1; i <= ((m_PhysicalSize.y/2) / tickSpacing) + 1; i += 1.0f)
 	{
-	  tickSpeed = (int) nextHighestIAS - i*10;
+	  tickSpeed = (int)( (int) nextHighestIAS - i*10);
 	  
 	  // Only draw ticks if they are positive
 	  if( tickSpeed >= 0)
@@ -219,20 +219,20 @@ public class B737ISFDSpeedTape : GaugeComponent
 		{
 		  float texty = tickLocation - fontHeight / 2;
 
-		  charSpd = tickSpeed;
+		  charSpd = (int)(tickSpeed);
 
 		  if(charSpd >= 100)
 		    {
 		      // 100's
 		      //_itoa( charSpd / 100, buffer, 10);
 		      buffer = sprintf( "%i", charSpd/100);
-		      m_pFontManager.Print(fontIndent, texty, &buffer[0], m_Font);
-		      charSpd = charSpd-100*(int)(charSpd/100);
+		      m_pFontManager.Print(fontIndent, texty, buffer, m_Font);
+		      charSpd = (int)(charSpd-100*(int)(charSpd/100));
 
 		      // draw second digit if tickSpeed is multiplier of 100
 		      if (charSpd == 0) {
 			buffer = sprintf( "%i", charSpd/10);
-			m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
+			m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
 		      }
 		    }
 
@@ -241,12 +241,12 @@ public class B737ISFDSpeedTape : GaugeComponent
 		      // 10's
 		      //_itoa( charSpd / 10, buffer, 10);
 		      buffer = sprintf( "%i", charSpd/10);
-		      m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
-		      charSpd = charSpd-10*(int)(charSpd/10);
+		      m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
+		      charSpd = (int)(charSpd-10*(int)(charSpd/10));
 		    }
 
 		  buffer = sprintf( "%i", 0);
-		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, buffer, m_Font);
 		}
 	    }
 	}

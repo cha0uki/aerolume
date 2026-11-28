@@ -60,7 +60,7 @@ public class B737PFDAltitudeTicker : GaugeComponent
     // Call base class to setup viewport and projection
     base.Render();
 
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
     bool is_captain = (this.GetArg() == 0);
 
     float lineWidth = 3.0f;
@@ -100,18 +100,18 @@ public class B737PFDAltitudeTicker : GaugeComponent
 
     if (pressure_altitude.V != FLT_MISS) {
 
-      float vtrans;
+      float vtrans = 0;
       
       
-      string buffer = "";
-      memset(buffer,0,sizeof(buffer));
+      CStr buffer = new(10);
+      buffer.Clear();
 
-      int alt = (int) pressure_altitude.V;
+      int alt = (int)( (int)((int) pressure_altitude.V));
       bool negative = (alt < 0);
 
       // last two digitis (10s and 1s) of altitude
-      int alt100 = abs(alt)%100;
-      //int alt100 = alt%100;
+      int alt100 = (int)( (int)(abs(alt)%100));
+      //int alt100 = (int)( (int)(alt%100));
      
       // y position of the text (for easy changes)
       float bigFontHeight = 8.0f;
@@ -132,14 +132,14 @@ public class B737PFDAltitudeTicker : GaugeComponent
 	  buffer = sprintf( "%i", abs(alt)/10000);
 	  m_pFontManager.Print(5.0f, texty, buffer, m_Font);
 	  */
-	  alt = alt-100000*(int)(alt/100000);
+	  alt = (int)(alt-100000*(int)(alt/100000));
 	}
       // 10000's
       if(abs(alt) >= 9980)
 	{
-	  int tenthousand = abs(alt)/10000;
-	  int tenthousandup = (tenthousand+1)%10;
-	  int tenthousanddown = (tenthousand-1+10)%10;
+	  int tenthousand = (int)( (int)(abs(alt)/10000));
+	  int tenthousandup = (int)( (int)((tenthousand+1)%10));
+	  int tenthousanddown = (int)( (int)((tenthousand-1+10)%10));
 	  
 	  // Figure out the Altitude vertical translation factor for the tenthousands place
 	  // based on 10s and 1s position in the 80-100 range if we are below a 1000s switch
@@ -150,13 +150,13 @@ public class B737PFDAltitudeTicker : GaugeComponent
 	  }
 	  
 	  buffer = sprintf( "%i", tenthousand);
-	  m_pFontManager.Print(5.0f, texty + vtrans, &buffer[0], m_Font);
+	  m_pFontManager.Print(5.0f, texty + vtrans, buffer, m_Font);
 	  
 	  buffer = sprintf( "%i", tenthousandup);
-	  m_pFontManager.Print(5.0f, texty + vtrans + bigFontHeight + bigFontHeight, &buffer[0], m_Font);
+	  m_pFontManager.Print(5.0f, texty + vtrans + bigFontHeight + bigFontHeight, buffer, m_Font);
 	  
 	  buffer = sprintf( "%i", tenthousanddown);
-	  m_pFontManager.Print(5.0f, texty + vtrans - bigFontHeight - bigFontHeight, &buffer[0], m_Font);
+	  m_pFontManager.Print(5.0f, texty + vtrans - bigFontHeight - bigFontHeight, buffer, m_Font);
 
 	  
 	}
@@ -164,7 +164,7 @@ public class B737PFDAltitudeTicker : GaugeComponent
 	{
 	  if (negative) {
 	    buffer = sprintf( "-");
-	    m_pFontManager.Print(5.0f, texty + bigFontHeight/10.0f, &buffer[0], m_Font);
+	    m_pFontManager.Print(5.0f, texty + bigFontHeight/10.0f, buffer, m_Font);
 	  } else {
 	    if(abs(alt) < 9980) {
 	      /* do only draw the square if 9980 and below, else we fill the still present 1 of 10000 */
@@ -183,16 +183,16 @@ public class B737PFDAltitudeTicker : GaugeComponent
   
       glColor3ub(COLOR_WHITE);
       // 1000's
-      alt = alt-10000*(int)(alt/10000);
-      int thousand = abs(alt)/1000;
-      int thousandup;
-      int thousanddown;
+      alt = (int)(alt-10000*(int)(alt/10000));
+      int thousand = (int)( (int)(abs(alt)/1000));
+      int thousandup = (int)( (int)( 0));
+      int thousanddown = (int)( (int)( 0));
       if (negative) {
-	thousandup = (thousand-1+10)%10;
-	thousanddown = (thousand+1)%10;
+	thousandup = (int)( (thousand-1+10)%10);
+	thousanddown = (int)( (thousand+1)%10);
       } else {
-	thousandup = (thousand+1)%10;
-	thousanddown = (thousand-1+10)%10;
+	thousandup = (int)( (thousand+1)%10);
+	thousanddown = (int)( (thousand-1+10)%10);
       }
       
       // Figure out the Altitude vertical translation factor for the thousands place
@@ -206,30 +206,30 @@ public class B737PFDAltitudeTicker : GaugeComponent
       if (negative) vtrans = -vtrans;
       
       buffer = sprintf( "%i", thousand);
-      m_pFontManager.Print(9.5f, texty + vtrans, &buffer[0], m_Font);
+      m_pFontManager.Print(9.5f, texty + vtrans, buffer, m_Font);
 
       buffer = sprintf( "%i", thousandup);
-      m_pFontManager.Print(9.5f, texty + vtrans + bigFontHeight + bigFontHeight, &buffer[0], m_Font);
+      m_pFontManager.Print(9.5f, texty + vtrans + bigFontHeight + bigFontHeight, buffer, m_Font);
 
       buffer = sprintf( "%i", thousanddown);
-      m_pFontManager.Print(9.5f, texty + vtrans - bigFontHeight - bigFontHeight, &buffer[0], m_Font);
+      m_pFontManager.Print(9.5f, texty + vtrans - bigFontHeight - bigFontHeight, buffer, m_Font);
 
       // The 100's, 10's, and 1's are drawn in a smaller size
       m_pFontManager.SetSize(m_Font, 5.0f, littleFontHeight);
       texty = m_PhysicalSize.y / 2 - littleFontHeight / 2;
   
       // 100's      
-      alt = alt-1000*(int)(alt/1000);
-      int hundred = abs(alt)/100;
+      alt = (int)(alt-1000*(int)(alt/1000));
+      int hundred = (int)( (int)(abs(alt)/100));
 
-      int hundredup;
-      int hundreddown;
+      int hundredup = (int)( (int)( 0));
+      int hundreddown = (int)( (int)( 0));
       if (negative) {
-	hundredup = (hundred-1+10)%10;
-	hundreddown = (hundred+1)%10;
+	hundredup = (int)( (hundred-1+10)%10);
+	hundreddown = (int)( (hundred+1)%10);
       } else {
-	hundredup = (hundred+1)%10;
-	hundreddown = (hundred-1+10)%10;
+	hundredup = (int)( (hundred+1)%10);
+	hundreddown = (int)( (hundred-1+10)%10);
       }
       // Figure out the Altitude vertical translation factor for the hundreds place
       // based on 10s and 1s position in the 80-100 range
@@ -238,44 +238,44 @@ public class B737PFDAltitudeTicker : GaugeComponent
       if (negative) vtrans = -vtrans;
       
       buffer = sprintf( "%i", hundred);
-      m_pFontManager.Print(15.0f, texty + vtrans, &buffer[0], m_Font);
+      m_pFontManager.Print(15.0f, texty + vtrans, buffer, m_Font);
 
       buffer = sprintf( "%i", hundredup);
-      m_pFontManager.Print(15.0f, texty + vtrans + littleFontHeight + littleFontHeight, &buffer[0], m_Font);
+      m_pFontManager.Print(15.0f, texty + vtrans + littleFontHeight + littleFontHeight, buffer, m_Font);
 
       buffer = sprintf( "%i", hundreddown);
-      m_pFontManager.Print(15.0f, texty + vtrans - littleFontHeight - littleFontHeight, &buffer[0], m_Font);
+      m_pFontManager.Print(15.0f, texty + vtrans - littleFontHeight - littleFontHeight, buffer, m_Font);
 
       // The 10's and 1's position (which is always 0) scroll based on altitude
       // We use three digits for the tens position, high, middle, and low
       // Note that the tens digit is always a multiple of 2      
-      alt = alt100;
-      int middle_ten = abs(alt) / 10;
+      alt = (int)(alt100);
+      int middle_ten = (int)( (int)(abs(alt) / 10));
 
       bool roundupnine = false;
   
       switch(middle_ten)
 	{
 	case 1:
-	  middle_ten = 2;
+	  middle_ten = (int)( 2);
 	  break;
 	case 3:
-	  middle_ten = 4;
+	  middle_ten = (int)( 4);
 	  break;
 	case 5:
-	  middle_ten = 6;
+	  middle_ten = (int)( 6);
 	  break;
 	case 7:
-	  middle_ten = 8;
+	  middle_ten = (int)( 8);
 	  break;
 	case 9:
-	  middle_ten = 0;
+	  middle_ten = (int)( 0);
 	  roundupnine = true;
 	  break;
 	}
 
       // Figure out the translation for the tens and ones position
-      float vertTranslation;
+      float vertTranslation = 0;
 
       if(middle_ten!=0)
 	vertTranslation = (middle_ten*10 - (float)abs(alt))/20*littleFontHeight;
@@ -292,33 +292,33 @@ public class B737PFDAltitudeTicker : GaugeComponent
       glTranslated(0, vertTranslation, 0);
 
       // Now figure out the digits above and below
-      int top_ten;
-      int bottom_ten;
+      int top_ten = (int)( (int)( 0));
+      int bottom_ten = (int)( (int)( 0));
 
-      if ((abs(pressure_altitude.V) < 20.f) && (middle_ten == 0)) {
-	  top_ten = 2;
-	  bottom_ten = 2;
+      if ((abs(pressure_altitude.V) < 20.0f) && (middle_ten == 0)) {
+	  top_ten = (int)( 2);
+	  bottom_ten = (int)( 2);
       } else {
 	if (negative) {
-	  top_ten = (middle_ten - 2 + 10)%10;
-	  bottom_ten = (middle_ten+2)%10;
+	  top_ten = (int)( (middle_ten - 2 + 10)%10);
+	  bottom_ten = (int)( (middle_ten+2)%10);
 	} else {
-	  top_ten = (middle_ten+2)%10;
-	  bottom_ten = (middle_ten - 2 + 10)%10;
+	  top_ten = (int)( (middle_ten+2)%10);
+	  bottom_ten = (int)( (middle_ten - 2 + 10)%10);
 	}
       }
      
       // Display all of the digits
       buffer = sprintf( "%i", top_ten);
-      m_pFontManager.Print(19.0f, texty + littleFontHeight + littleFontHeight/10, &buffer[0], m_Font);
+      m_pFontManager.Print(19.0f, texty + littleFontHeight + littleFontHeight/10, buffer, m_Font);
       m_pFontManager.Print(23.0f, texty + littleFontHeight + littleFontHeight/10, "0", m_Font);
 
       buffer = sprintf( "%i", middle_ten);
-      m_pFontManager.Print(19.0f, texty, &buffer[0], m_Font);
+      m_pFontManager.Print(19.0f, texty, buffer, m_Font);
       m_pFontManager.Print(23.0f, texty, "0", m_Font);
 
       buffer = sprintf( "%i", bottom_ten);
-      m_pFontManager.Print(19.0f, texty + -1*littleFontHeight - littleFontHeight/10, &buffer[0], m_Font);
+      m_pFontManager.Print(19.0f, texty + -1*littleFontHeight - littleFontHeight/10, buffer, m_Font);
       m_pFontManager.Print(23.0f, texty + -1*littleFontHeight - littleFontHeight/10, "0", m_Font);
 
     }

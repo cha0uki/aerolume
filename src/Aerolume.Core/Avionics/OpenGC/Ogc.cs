@@ -82,6 +82,32 @@ public static class DataRefs
     public static void Clear() => map.Clear();
 }
 
+// ------------------------------------------------------------------ C strings
+
+/// <summary>Mutable C-style char buffer: indexable, NUL-terminated, converts to/from string.</summary>
+public sealed class CStr
+{
+    char[] buf;
+    public CStr(int size = 64) { buf = new char[Math.Max(size, 1)]; }
+    public CStr(string s) { buf = new char[Math.Max(s.Length + 1, 64)]; Set(s); }
+    void Set(string s)
+    {
+        if (s.Length + 1 > buf.Length) buf = new char[s.Length + 16];
+        Array.Clear(buf);
+        s.CopyTo(0, buf, 0, s.Length);
+    }
+    public char this[int i]
+    {
+        get => (uint)i < buf.Length ? buf[i] : '\0';
+        set { if ((uint)i >= buf.Length) Array.Resize(ref buf, i + 16); buf[i] = value; }
+    }
+    public int Length { get { int n = Array.IndexOf(buf, '\0'); return n < 0 ? buf.Length : n; } }
+    public void Clear() => Array.Clear(buf);
+    public override string ToString() => new string(buf, 0, Length);
+    public static implicit operator string(CStr c) => c.ToString();
+    public static implicit operator CStr(string s) => new(s);
+}
+
 // ------------------------------------------------------------------ C runtime helpers
 
 public static class CMath
@@ -113,6 +139,10 @@ public static class CMath
     public static int min(int a, int b) => Math.Min(a, b);
     public static int max(int a, int b) => Math.Max(a, b);
     public static int lround(float x) => (int)round(x);
+    public static int strlen(CStr s) => s.Length;
+    public static int strlen(string s) => s.Length;
+    public static int atoi(string s) => int.TryParse(s.Trim(), out var v) ? v : 0;
+    public static float atof(string s) => float.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
     public static void printf(string fmt, params object[] args) { }
 
     /// <summary>C printf-style formatting for the subset used by the gauges (%d %i %u %f %.Nf %s %c %x %%, widths, 0 and - flags).</summary>
@@ -553,8 +583,31 @@ public sealed class CircleEvaluator
     }
 }
 
+public sealed class GLUquadric { }
+
 public static class OgcUtil
 {
+    public static GLUquadric gluNewQuadric() => new();
+    public static void gluDeleteQuadric(GLUquadric q) { }
+    public static void gluQuadricDrawStyle(GLUquadric q, int style) { }
+    public static void gluDisk(GLUquadric q, float inner, float outer, int slices, int loops) => gluPartialDisk(q, inner, outer, slices, loops, 0, 360);
+
+    /// <summary>GLU partial disk: angles in degrees, 0 along +y, positive clockwise toward +x.</summary>
+    public static void gluPartialDisk(GLUquadric q, float inner, float outer, int slices, int loops, float startDeg, float sweepDeg)
+    {
+        var c = GL.Current;
+        slices = Math.Max(slices, 2);
+        float a0 = startDeg * MathF.PI / 180f, da = sweepDeg * MathF.PI / 180f / slices;
+        for (int i = 0; i < slices; i++)
+        {
+            float t0 = a0 + i * da, t1 = t0 + da;
+            var o0 = c.Xf(outer * MathF.Sin(t0), outer * MathF.Cos(t0)); var o1 = c.Xf(outer * MathF.Sin(t1), outer * MathF.Cos(t1));
+            var i0 = c.Xf(inner * MathF.Sin(t0), inner * MathF.Cos(t0)); var i1 = c.Xf(inner * MathF.Sin(t1), inner * MathF.Cos(t1));
+            c.Triangle(i0, o0, o1);
+            if (inner > 0) c.Triangle(i0, o1, i1);
+        }
+    }
+
     public static void drawDashedLine(float x0, float y0, float x1, float y1, float nper100, float ratio)
     {
         float length = MathF.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
@@ -583,8 +636,12 @@ public abstract class RenderObject
     protected RenderObject? m_pParentRenderObject;
     protected int m_Font;
     protected int m_Arg;
-    public static FontManager m_pFontManager = new();
-    public static DataSource m_pDataSource = new();
+    public static readonly FontManager Fonts = new();
+    public static readonly DataSource Data = new();
+    protected FontManager m_pFontManager => Fonts;
+    protected DataSource m_pDataSource => Data;
+    public static float FramesPerSecond = 60;
+    protected float GetFPS() => FramesPerSecond;
 
     public void SetParentRenderObject(RenderObject parent) => m_pParentRenderObject = parent;
     public void SetPosition(float x, float y) { m_PhysicalPosition.x = x; m_PhysicalPosition.y = y; }
@@ -624,6 +681,8 @@ public class Gauge : RenderObject
         foreach (var c in m_GaugeComponentList) c.Render();
         GL.Current.ResetFrame();
     }
+
+    protected void ResetGaugeCoordinateSystem() => GL.Current.ResetFrame();
 
     /// <summary>Renders this gauge into a fresh canvas covering its physical size.</summary>
     public void RenderInto(Canvas canvas)

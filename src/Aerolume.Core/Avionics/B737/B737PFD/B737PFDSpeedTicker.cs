@@ -98,12 +98,12 @@ public class B737PFDSpeedTicker : GaugeComponent
     
     if (speed_knots.V != FLT_MISS) {
 
-      float vtrans;
-      string buffer = "";
-      memset(buffer,0,sizeof(buffer));
+      float vtrans = 0;
+      CStr buffer = new(12);
+      buffer.Clear();
 
       // Speed for integer calculations
-      int ias_int = (int) speed_knots.V;
+      int ias_int = (int)( (int)((int) speed_knots.V));
       float ias_flt = speed_knots.V;
 
       float ias1 = ias_flt;  // IAS last digit and floating point
@@ -118,7 +118,7 @@ public class B737PFDSpeedTicker : GaugeComponent
       /*  if(ias_flt<30.0f)
 	  {
 	  ias_flt = 30.0f;
-	  ias_int = 30;
+	  ias_int = (int)( 30);
 	  } */
 
       // y position of the text (for easy changes)
@@ -133,11 +133,11 @@ public class B737PFDSpeedTicker : GaugeComponent
       if(fabs(ias_flt)>=100.0f)
 	{
 	  // 100's
-	  int hundred = abs(ias_int)/100;
-	  int hundredup;
-	  int hundreddown;
-	  hundredup = (hundred+1)%10;
-	  hundreddown = (hundred-1+10)%10;
+	  int hundred = (int)( (int)(abs(ias_int)/100));
+	  int hundredup = (int)( (int)( 0));
+	  int hundreddown = (int)( (int)( 0));
+	  hundredup = (int)( (hundred+1)%10);
+	  hundreddown = (int)( (hundred-1+10)%10);
 	  // Figure vertical translation factor for the hundreds place based on 1s position
 	  if ((ias_int-100*(int)(ias_int/100)) > 90) {
 	    vtrans = -max(ias1 - 9.0f,0.0f)/1.0f * 2.0f * fontHeight;
@@ -146,70 +146,70 @@ public class B737PFDSpeedTicker : GaugeComponent
 	  }
 	    
 	  buffer = sprintf( "%i", hundred);
-	  m_pFontManager.Print(2.0f, texty + vtrans, &buffer[0], m_Font);
+	  m_pFontManager.Print(2.0f, texty + vtrans, buffer, m_Font);
 
 	  buffer = sprintf( "%i", hundredup);
-	  m_pFontManager.Print(2.0f, texty + vtrans + fontHeight + fontHeight, &buffer[0], m_Font);
+	  m_pFontManager.Print(2.0f, texty + vtrans + fontHeight + fontHeight, buffer, m_Font);
 
 	  buffer = sprintf( "%i", hundreddown);
-	  m_pFontManager.Print(2.0f, texty + vtrans - fontHeight - fontHeight, &buffer[0], m_Font);
+	  m_pFontManager.Print(2.0f, texty + vtrans - fontHeight - fontHeight, buffer, m_Font);
 	  
-	  ias_int = ias_int-100*(int)(ias_int/100);
+	  ias_int = (int)(ias_int-100*(int)(ias_int/100));
 	}
 
       if(fabs(ias_flt)>10.0f)
 	{
 	  // 10's
-	  int ten = abs(ias_int)/10;
-	  int tenup;
-	  int tendown;
-	  tenup = (ten+1)%10;
-	  tendown = (ten-1+10)%10;
+	  int ten = (int)( (int)(abs(ias_int)/10));
+	  int tenup = (int)( (int)( 0));
+	  int tendown = (int)( (int)( 0));
+	  tenup = (int)( (ten+1)%10);
+	  tendown = (int)( (ten-1+10)%10);
 	  // Figure vertical translation factor for the tens place based on 1s position
 	  vtrans = -max(ias1 - 9.0f,0.0f)/1.0f * 2.0f * fontHeight;
 
 	  //printf("%i %i %i %i %f \n",ias_int,ten,tenup,tendown,vtrans);
 	  
 	  buffer = sprintf( "%i", ten);
-	  m_pFontManager.Print(6.5f, texty + vtrans, &buffer[0], m_Font);
+	  m_pFontManager.Print(6.5f, texty + vtrans, buffer, m_Font);
 
 	  buffer = sprintf( "%i", tenup);
-	  m_pFontManager.Print(6.5f, texty + vtrans + fontHeight + fontHeight, &buffer[0], m_Font);
+	  m_pFontManager.Print(6.5f, texty + vtrans + fontHeight + fontHeight, buffer, m_Font);
 
 	  buffer = sprintf( "%i", tendown);
-	  m_pFontManager.Print(6.5f, texty + vtrans - fontHeight - fontHeight, &buffer[0], m_Font);
+	  m_pFontManager.Print(6.5f, texty + vtrans - fontHeight - fontHeight, buffer, m_Font);
 
-	  ias_int = ias_int-10*(int)(ias_int/10);
+	  ias_int = (int)(ias_int-10*(int)(ias_int/10));
 	}
  
       // 1's - the most complicated, since they scroll
       // Middle digit
-      int three_one = abs(ias_int);
+      int three_one = (int)( (int)(abs(ias_int)));
       // Now figure out the digits above and below
-      int five_one = (three_one+2)%10;
-      int four_one = (three_one+1)%10;
-      int two_one = (three_one - 1 + 10)%10;
-      int one_one = (three_one - 2 + 10)%10;
+      int five_one = (int)( (int)((three_one+2)%10));
+      int four_one = (int)( (int)((three_one+1)%10));
+      int two_one = (int)( (int)((three_one - 1 + 10)%10));
+      int one_one = (int)( (int)((three_one - 2 + 10)%10));
 
       // Figure out the Speed translation factor for the one's place
       glTranslated(0, -1*(fabs(ias_flt) - (int)fabs(ias_flt))*fontHeight, 0);
   
       // Display all of the digits
       buffer = sprintf( "%i", five_one);
-      m_pFontManager.Print(11.0f, texty+fontHeight*2+fontHeight/5, &buffer[0], m_Font);
+      m_pFontManager.Print(11.0f, texty+fontHeight*2+fontHeight/5, buffer, m_Font);
       
       buffer = sprintf( "%i", four_one);
-      m_pFontManager.Print(11.0f, texty+fontHeight+fontHeight/10, &buffer[0], m_Font);
+      m_pFontManager.Print(11.0f, texty+fontHeight+fontHeight/10, buffer, m_Font);
       
       buffer = sprintf( "%i", three_one);
-      m_pFontManager.Print(11.0f, texty, &buffer[0], m_Font);
+      m_pFontManager.Print(11.0f, texty, buffer, m_Font);
       
       if (ias_flt >= 1.0f) {
 	buffer = sprintf( "%i", two_one);
-	m_pFontManager.Print(11.0f, texty-fontHeight-fontHeight/10, &buffer[0], m_Font);
+	m_pFontManager.Print(11.0f, texty-fontHeight-fontHeight/10, buffer, m_Font);
 	
 	buffer = sprintf( "%i", one_one);
-	m_pFontManager.Print(11.0f, texty-fontHeight*2-fontHeight/5, &buffer[0], m_Font);
+	m_pFontManager.Print(11.0f, texty-fontHeight*2-fontHeight/5, buffer, m_Font);
       }
       
     }

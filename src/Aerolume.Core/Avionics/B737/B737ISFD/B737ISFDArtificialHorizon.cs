@@ -58,8 +58,8 @@ public class B737ISFDArtificialHorizon : GaugeComponent
     base.Render();
 
     // For drawing circles
-    CircleEvaluator aCircle;
-    string buffer = "";
+    CircleEvaluator aCircle = new();
+    CStr buffer = new(8);
 
     float bigFontSize = 5.0f;
     float lineWidth = 3.0f;
@@ -76,7 +76,7 @@ public class B737ISFDArtificialHorizon : GaugeComponent
     // First, store the "root" position of the gauge component
     glMatrixMode(GL_MODELVIEW);
    
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
     
     FltPtr pitch= link_dataref_flt("sim/flightmodel/position/theta",-1);
     FltPtr roll= link_dataref_flt("sim/flightmodel/position/phi",-1);
@@ -169,7 +169,7 @@ public class B737ISFDArtificialHorizon : GaugeComponent
 	    glVertex2f(20.0f*scalex,s*d*2.0f*scaley);
 	    glEnd();
 	    buffer = sprintf( "%i", (int) d);
-	    m_pFontManager.Print(-29.5f*scalex,s*d*2.0f*scaley-2.0f,&buffer[0],m_Font);
+	    m_pFontManager.Print(-29.5f*scalex,s*d*2.0f*scaley-2.0f,buffer,m_Font);
 	  } else if (remainder(d,5.0f) == 0.0f) {
 	    glLineWidth(lineWidth);
 	    glBegin(GL_LINES);
@@ -567,7 +567,7 @@ public class B737ISFDArtificialHorizon : GaugeComponent
       glEnd();
     	
       // Set up the circle
-      CircleEvaluator aCircle;
+      CircleEvaluator aCircle = new();
       aCircle.SetRadius(1.0f);
       aCircle.SetArcStartEnd(0,360);
       aCircle.SetDegreesPerPoint(30);

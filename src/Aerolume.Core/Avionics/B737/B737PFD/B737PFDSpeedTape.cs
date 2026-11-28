@@ -62,7 +62,7 @@ public class B737PFDSpeedTape : GaugeComponent
     // Call base class to setup viewport and projection
     base.Render();
 
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
     bool is_captain = (this.GetArg() == 0);
 
     float lineWidth = 3.0f;
@@ -189,20 +189,20 @@ public class B737PFDSpeedTape : GaugeComponent
     if (speed_knots.V != FLT_MISS) {
 
       // Speed for integer calculations
-      int ias_int = (int) speed_knots.V;
+      int ias_int = (int)( (int)((int) speed_knots.V));
       float ias_flt = speed_knots.V;
      
       // The speed tape doesn't display speeds < 30 or > 999
       /* if(ias_flt < 10.0f)
 	 {
 	 ias_flt = 10.0f;
-	 ias_int = 10;
+	 ias_int = (int)( 10);
 	 } */
   
       if(ias_flt > 999.0f)
 	{
 	  ias_flt = 999.0f;
-	  ias_int = 999;
+	  ias_int = (int)( 999);
 	}
 
       // Save matrix
@@ -231,18 +231,18 @@ public class B737PFDSpeedTape : GaugeComponent
 
       m_pFontManager.SetSize(m_Font, fontHeight, fontWidth);
 
-      string buffer = "";
-      string buffer2 = "";
-      memset(buffer,0,sizeof(buffer));
-      memset(buffer2,0,sizeof(buffer));
+      CStr buffer = new(10);
+      CStr buffer2 = new(10);
+      buffer.Clear();
+      buffer2.Clear();
 
-      int nextHighestIAS = (ias_int/10)*10;
+      int nextHighestIAS = (int)( (int)((ias_int/10)*10));
 
       if (nextHighestIAS < ias_int)
 	nextHighestIAS += 10;
 
       // The vertical offset is how high in physical units the next highest 10's
-      // airspeed is above the arrow. For airspeeds divisible by 10, this is 0.f I.e. 120, 130
+      // airspeed is above the arrow. For airspeeds divisible by 10, this is 0.0f I.e. 120, 130
       // etc. are all aligned with the arrow
       float vertOffset = (float) nextHighestIAS - ias_flt;
   
@@ -253,13 +253,13 @@ public class B737PFDSpeedTape : GaugeComponent
       glLineWidth(lineWidth);
 
       float i = 0; // counter
-      int tickSpeed; // speed represented by tick mark
-      int charSpd; // speed for computing text digits
+      int tickSpeed = (int)( (int)( 0)); // speed represented by tick mark
+      int charSpd = (int)( (int)( 0)); // speed for computing text digits
 
       // Draw ticks up from the center
       for (i = 0; i <= ((m_PhysicalSize.y/2) / tickSpacing) + 1; i += 1.0f)
 	{
-	  tickSpeed = nextHighestIAS + (int)(i*10.0f);
+	  tickSpeed = (int)(nextHighestIAS + (int)(i*10.0f));
 	  tickLocation = (m_PhysicalSize.y/2) + i*tickSpacing+vertOffset;
     
 	  // do not draw negative tick speeds
@@ -275,20 +275,20 @@ public class B737PFDSpeedTape : GaugeComponent
 	      {
 		float texty = tickLocation - fontHeight / 2;
 
-		charSpd = tickSpeed;
+		charSpd = (int)(tickSpeed);
 
 		if(charSpd >= 100)
 		  {
 		    // 100's
 		    //_itoa( charSpd / 100, buffer, 10);
 		    buffer = sprintf( "%i", charSpd/100);
-		    m_pFontManager.Print(fontIndent, texty, &buffer[0], m_Font);
-		    charSpd = charSpd-100*(int)(charSpd/100);
+		    m_pFontManager.Print(fontIndent, texty, buffer, m_Font);
+		    charSpd = (int)(charSpd-100*(int)(charSpd/100));
 	    
 		    // draw second digit if tickSpeed is multiplier of 100
 		    if (charSpd == 0) {
 		      buffer = sprintf( "%i", charSpd/10);
-		      m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
+		      m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
 		    }
 		  }
 
@@ -297,12 +297,12 @@ public class B737PFDSpeedTape : GaugeComponent
 		    // 10's
 		    //_itoa( charSpd / 10, buffer, 10);
 		    buffer = sprintf( "%i", charSpd/10);
-		    m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
-		    charSpd = charSpd-10*(int)(charSpd/10);
+		    m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
+		    charSpd = (int)(charSpd-10*(int)(charSpd/10));
 		  }
 	
 		buffer = sprintf( "%i", 0);
-		m_pFontManager.Print(fontIndent + fontWidth*2, texty, &buffer[0], m_Font);
+		m_pFontManager.Print(fontIndent + fontWidth*2, texty, buffer, m_Font);
 	      }
     
 	  }
@@ -312,7 +312,7 @@ public class B737PFDSpeedTape : GaugeComponent
       // Draw ticks down from the center
       for (i = 1; i <= ((m_PhysicalSize.y/2) / tickSpacing) + 1; i += 1.0f)
 	{
-	  tickSpeed = (int) nextHighestIAS - i*10;
+	  tickSpeed = (int)( (int) nextHighestIAS - i*10);
 	  
 	  // Only draw ticks if they are positive
 	  if( tickSpeed >= 0)
@@ -329,20 +329,20 @@ public class B737PFDSpeedTape : GaugeComponent
 		{
 		  float texty = tickLocation - fontHeight / 2;
 
-		  charSpd = tickSpeed;
+		  charSpd = (int)(tickSpeed);
 
 		  if(charSpd >= 100)
 		    {
 		      // 100's
 		      //_itoa( charSpd / 100, buffer, 10);
 		      buffer = sprintf( "%i", charSpd/100);
-		      m_pFontManager.Print(fontIndent, texty, &buffer[0], m_Font);
-		      charSpd = charSpd-100*(int)(charSpd/100);
+		      m_pFontManager.Print(fontIndent, texty, buffer, m_Font);
+		      charSpd = (int)(charSpd-100*(int)(charSpd/100));
 
 		      // draw second digit if tickSpeed is multiplier of 100
 		      if (charSpd == 0) {
 			buffer = sprintf( "%i", charSpd/10);
-			m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
+			m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
 		      }
 		    }
 
@@ -351,12 +351,12 @@ public class B737PFDSpeedTape : GaugeComponent
 		      // 10's
 		      //_itoa( charSpd / 10, buffer, 10);
 		      buffer = sprintf( "%i", charSpd/10);
-		      m_pFontManager.Print(fontIndent + fontWidth, texty, &buffer[0], m_Font);
-		      charSpd = charSpd-10*(int)(charSpd/10);
+		      m_pFontManager.Print(fontIndent + fontWidth, texty, buffer, m_Font);
+		      charSpd = (int)(charSpd-10*(int)(charSpd/10));
 		    }
 
 		  buffer = sprintf( "%i", 0);
-		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, &buffer[0], m_Font);
+		  m_pFontManager.Print(fontIndent + fontWidth*2, texty, buffer, m_Font);
 		}
 	    }
 	}
@@ -368,7 +368,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	if ((min_speed.V != FLT_MISS) && (min_speed_show.V == 1.0f)) {
 	  float minspdLocation = (float)(min_speed.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 
-	  int nbox = (int) (minspdLocation / tickSpacing*0.30f * 5.0f + 3.0f);
+	  int nbox = (int)( (int)((int) (minspdLocation / tickSpacing*0.30f * 5.0f + 3.0f)));
 
 	  if (nbox > 0) {
 	    glColor3ub(COLOR_RED);
@@ -401,7 +401,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	if (max_speed.V != FLT_MISS) {
 	  float maxspdLocation = (float)(max_speed.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 
-	  int nbox = (int) ((m_PhysicalSize.y - maxspdLocation) / tickSpacing*0.30f * 5.0f + 3.0f);
+	  int nbox = (int)( (int)((int) ((m_PhysicalSize.y - maxspdLocation) / tickSpacing*0.30f * 5.0f + 3.0f)));
 
 	  if (nbox > 0) {
 	    glColor3ub(COLOR_RED);
@@ -432,7 +432,7 @@ public class B737PFDSpeedTape : GaugeComponent
 
       if (ap_speed.V != FLT_MISS) {
 	// draw MCP dialed speed if within the speed tape range (PLEASE ADAPT FOR AP MACH SPEEED)
-	float mcpspdLocation;
+	float mcpspdLocation = 0;
 	if (ap_speed_is_mach.V == 1) {
 	  // approximate knots with standard formula (20degC / dry air)
 	  mcpspdLocation = (float)(ap_speed.V * 661.0f - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
@@ -466,7 +466,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "REF";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -479,7 +479,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "V1";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -493,7 +493,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "V2";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -507,7 +507,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "VR";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -540,7 +540,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "UP";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 	  
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -553,7 +553,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "1";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 	  
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -566,7 +566,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "2";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 	  
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -579,7 +579,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "5";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 	  
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -592,7 +592,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "10";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 	  
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -605,7 +605,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "15";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 	  
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -618,7 +618,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "25";
 	  m_pFontManager.SetSize(m_Font, 0.7f*fontHeight, 0.7f*fontWidth);
-	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, &buffer2[0], m_Font);
+	  m_pFontManager.Print(indent_x+1.5f, vLocation-0.35f*fontHeight, buffer2, m_Font);
 	  
 	  glBegin(GL_LINES);
 	  glVertex2f(indent_x - 0.5f*tickWidth, vLocation);
@@ -669,9 +669,9 @@ public class B737PFDSpeedTape : GaugeComponent
 	  fontHeight = 4.0f;
 	  m_pFontManager.SetSize(m_Font, 0.95f*fontWidth, fontHeight);
 	  buffer = sprintf( "IAS");
-	  m_pFontManager.Print(0.0f,2.5f*fontHeight, &buffer[0], m_Font);
+	  m_pFontManager.Print(0.0f,2.5f*fontHeight, buffer, m_Font);
 	  buffer = sprintf( "DISAGREE");
-	  m_pFontManager.Print(0.0f,1.0f*fontHeight, &buffer[0], m_Font);
+	  m_pFontManager.Print(0.0f,1.0f*fontHeight, buffer, m_Font);
 	}
       }
       

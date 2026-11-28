@@ -76,7 +76,7 @@ def cs_field(t, ptr, name, arr, arr2):
     if ptr:
         return f'    protected {PTR_TYPES.get(t, "FltPtr")} {name} = null!;'
     if t == 'char' and arr:
-        return f'    protected string {name} = "";'
+        return f'    protected CStr {name} = new({arr.strip("[] ") or 64});'
     if arr and arr2:
         a1, a2 = arr.strip('[] '), arr2.strip('[] ')
         return f'    protected {base}[,] {name} = new {base}[{a1}, {a2}];'
@@ -114,6 +114,14 @@ def convert_body(body, ptr_names, cls):
     b = re.sub(r'\b(float|int|double)\s*\*\s*(\w+)\s*,\s*\*\s*(\w+)\s*;',
                lambda m: (ptr_names.update([m.group(2), m.group(3)]) or '') + f'{PTR_TYPES[m.group(1)]} {m.group(2)} = null!; {PTR_TYPES[m.group(1)]} {m.group(3)} = null!;', b)
 
+    b = re.sub(r'\*\s*\(\s*(\w+)\s*\+\s*([^()]+?)\s*\)', r'\1[\2]', b)
+
+    # object pointers: Foo* x = new Foo(...)  /  Foo *x;
+    b = re.sub(r'\b([A-Z]\w+)\s*\*\s*(\w+)\s*=\s*new\b', r'var \2 = new', b)
+    b = re.sub(r'\bGLUquadric\s*\*\s*(\w+)\s*;', r'GLUquadric \1 = null!;', b)
+    b = re.sub(r'\bCircleEvaluator\s+(\w+)\s*;', r'CircleEvaluator \1 = new();', b)
+    b = re.sub(r'\bGauge\s*::\s*', 'base.', b)
+
     # dereferences of known pointer names
     for name in sorted(ptr_names, key=len, reverse=True):
         b = re.sub(r'\*\s*' + re.escape(name) + r'\b(?!\s*\[)', name + '.V', b)
@@ -122,7 +130,9 @@ def convert_body(body, ptr_names, cls):
     b = re.sub(r'\b(if|while)\s*\(\s*(\w+)\.V\s*\)', r'\1 (\2.V != 0)', b)
 
     # character buffers -> strings
-    b = re.sub(r'\b(?:static\s+)?char\s+(\w+)\s*\[\s*\w*\s*\]\s*(?:=\s*@@S\d+@@\s*)?;', r'string \1 = "";', b)
+    b = re.sub(r'\b(?:static\s+)?char\s+(\w+)\s*\[\s*(\w*)\s*\]\s*(?:=\s*@@S\d+@@\s*)?;', lambda m: f'CStr {m.group(1)} = new({m.group(2) or 64});', b)
+    b = re.sub(r'&\s*(\w+)\s*\[\s*0\s*\]', r'\1', b)
+    b = re.sub(r'\bmemset\s*\(\s*(\w+)\s*,\s*0\s*,\s*sizeof\s*\([^)]*\)\s*\)', r'\1.Clear()', b)
     b = re.sub(r'\bconst\s+char\s*\*\s*(\w+)', r'string \1', b)
     b = re.sub(r'\bchar\s*\*\s*(\w+)\s*=', r'string \1 =', b)
     b = re.sub(r'\bsnprintf\s*\(\s*(\w+)\s*,\s*sizeof\s*\(\s*\w+\s*\)\s*,', r'\1 = sprintf(', b)
@@ -146,6 +156,8 @@ def convert_body(body, ptr_names, cls):
     # float literals: 1.0 / .5 / 2. / 1e3 -> f suffix
     b = re.sub(r'(?<![\w.@])(\d+\.\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?|\d+[eE][+-]?\d+)(?![\w.@])', r'\1f', b)
     b = re.sub(r'(\d)f[fF]\b', r'\1f', b)
+    b = re.sub(r'(?<![\w.])(\d+)\.[fF]\b', r'\1.0f', b)
+    b = re.sub(r'(?<![\w.])(\d+\.\d+)F\b', r'\1f', b)
 
     # constants and misc
     b = re.sub(r'\bconst\s+int\b', 'const int', b)
@@ -161,6 +173,16 @@ def convert_body(body, ptr_names, cls):
     b = re.sub(r'for\s*\(\s*long\s+uint\s+i\s*=\s*0\s*;\s*i\s*<\s*sizeof\s*\(\s*(\w+)\s*\)\s*;\s*i\+\+\s*\)\s*\{[^{}]*\}',
                r'\1 = \1.Replace((char)61, (char)176).Replace((char)96, (char)176);', b)
     b = re.sub(r'\blong\s+uint\b', 'int', b)
+
+    def init_decl(m):
+        t, names = m.group(1), [n.strip() for n in m.group(2).split(',')]
+        zero = {'bool': 'false'}.get(t, '0')
+        return m.group(0)[:m.start(1) - m.start(0)] + ' '.join(f'{t} {n} = {zero};' for n in names)
+    b = re.sub(r'(?m)^[ \t]*(float|int|bool|uint|long)\s+(\w+(?:\s*,\s*\w+)*)\s*;', init_decl, b)
+    int_names = set(re.findall(r'\bint\s+(\w+)\s*=', b)) | set(re.findall(r'\bint\s+(\w+)\s*;', b))
+    b = re.sub(r'\bint\s+(\w+)\s*=\s*(?!\(int\)\(|link_dataref|new\b|\{|0;|-?\d+;)([^;]+);', r'int \1 = (int)(\2);', b)
+    for n in sorted(int_names, key=len, reverse=True):
+        b = re.sub(r'(?<![\w.])(' + re.escape(n) + r')\s*=\s*(?![=(])(?!\(int\)\(|-?\d+;)([^;]+);', r'\1 = (int)(\2);', b)
 
     # restore strings
     b = re.sub(r'@@S(\d+)@@', lambda m: strings[int(m.group(1))], b)

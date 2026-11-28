@@ -69,8 +69,8 @@ public class B737EICASFuelQ : GaugeComponent
     {
     base.Render();
 
-    float value;
-    float capacity;
+    float value = 0;
+    float capacity = 0;
 
     FltPtr fuel= link_dataref_flt_arr("sim/flightmodel/weight/m_fuel",9,-1,-1);
     FltPtr fuel_ratio= link_dataref_flt_arr("sim/aircraft/overflow/acf_tank_rat",9,-1,-3);
@@ -78,21 +78,21 @@ public class B737EICASFuelQ : GaugeComponent
     FltPtr fuel_capacity= link_dataref_flt("sim/aircraft/weight/acf_m_fuel_tot",0);
     //	FltPtr fuel_total= link_dataref_flt("sim/flightmodel/weight/m_fuel_total",0);
 
-    //    printf("%f %f %f \n",*(fuel+2),*(fuel_ratio+2),fuel_capacity.V);
+    //    printf("%f %f %f \n",fuel[2],fuel_ratio[2],fuel_capacity.V);
 
     switch (currentTank)
       {
       case 1: /* left tank */
-	value = *(fuel+0); 
-	capacity = *(fuel_ratio+0) * fuel_capacity.V;
+	value = fuel[0]; 
+	capacity = fuel_ratio[0] * fuel_capacity.V;
 	break;
       case 0: /* center tank */
-	value = *(fuel+1); 
-	capacity = *(fuel_ratio+1) * fuel_capacity.V;
+	value = fuel[1]; 
+	capacity = fuel_ratio[1] * fuel_capacity.V;
 	break;
       case 2: /* right tank */
-	value = *(fuel+2); 
-	capacity = *(fuel_ratio+2) * fuel_capacity.V;
+	value = fuel[2]; 
+	capacity = fuel_ratio[2] * fuel_capacity.V;
 	break;
       }
 	
@@ -106,21 +106,21 @@ public class B737EICASFuelQ : GaugeComponent
 
       // value and capacity are in [kg]
 
-      float R = 14.0F;
-      float min = 0.F;
+      float R = 14.0f;
+      float min = 0.0f;
       float max = capacity;
-      float minDegrees = 240.0F;
-      float maxDegrees = 120.0F;
+      float minDegrees = 240.0f;
+      float maxDegrees = 120.0f;
       float maxDegreesUse360 = maxDegrees;
       if(maxDegrees < minDegrees)
 	maxDegreesUse360 +=360;
       float negativeoffset=0;
       if(min < 0)
-	negativeoffset= min*-1.0F;
+	negativeoffset= min*-1.0f;
 
-      float xcircle, ycircle, radians;
-      string buf = "";
-      GLUquadric *qobj;
+      float xcircle = 0; float ycircle = 0; float radians = 0;
+      CStr buf = new(12);
+      GLUquadric qobj = null!;
 
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();
@@ -138,9 +138,9 @@ public class B737EICASFuelQ : GaugeComponent
 
       // unit markers
       glColor3ub(COLOR_WHITE);
-      float percentagev, degreev;
+      float percentagev = 0; float degreev = 0;
       float xs = 0;
-      for(int i = 0; i < 11; i++)
+      for(int i = (int)( (int)( 0)); i < 11; i++)
 	{
 	  percentagev = (xs+negativeoffset) / (max-min) ;
 	  degreev =  minDegrees+ ((maxDegreesUse360- minDegrees)*percentagev);

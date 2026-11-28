@@ -69,29 +69,29 @@ public class B737EICASN2 : GaugeComponent
     {
     base.Render();
   
-    float value;
+    float value = 0;
   
     FltPtr engn_n2= link_dataref_flt_arr("sim/flightmodel/engine/ENGN_N2_",16,-1,-1);
     switch (currentEngine)
       {
-      case 1: value = *(engn_n2+0); break;
-      case 2: value = *(engn_n2+1); break;
-      case 3: value = *(engn_n2+2); break;
-      case 4: value = *(engn_n2+3); break;
+      case 1: value = engn_n2[0]; break;
+      case 2: value = engn_n2[1]; break;
+      case 3: value = engn_n2[2]; break;
+      case 4: value = engn_n2[3]; break;
       }
 
     if (value != FLT_MISS) {
 
       FltPtr n2_red_limit= link_dataref_flt("sim/aircraft/limits/red_hi_N2",-2);
 
-      float R = 16.0F;
-      float min = 0.0F;
-      float max = 105.0F;
-      float minDegrees = 90.0F;
-      float maxDegrees = 300.0F;
-      float xcircle, ycircle, radians;
-      string buf = "";
-      GLUquadric *qobj;
+      float R = 16.0f;
+      float min = 0.0f;
+      float max = 105.0f;
+      float minDegrees = 90.0f;
+      float maxDegrees = 300.0f;
+      float xcircle = 0; float ycircle = 0; float radians = 0;
+      CStr buf = new(10);
+      GLUquadric qobj = null!;
 
       glMatrixMode(GL_MODELVIEW);
       glPushMatrix();
@@ -134,7 +134,7 @@ public class B737EICASN2 : GaugeComponent
       float degreeyellow = minDegrees + ((maxDegrees - minDegrees) * percentagey);
       glBegin(GL_LINE_STRIP);
       glColor3ub(COLOR_YELLOW);
-      radians = degreeyellow * atan2(0.0f, -1.0f) / 180.f;
+      radians = degreeyellow * atan2(0.0f, -1.0f) / 180.0f;
       xcircle = (R) * sin(radians);
       ycircle = (R) * cos(radians);
       glVertex2f(xcircle, ycircle);
@@ -148,7 +148,7 @@ public class B737EICASN2 : GaugeComponent
       float degreered =  minDegrees + ((maxDegrees - minDegrees) * percentager);
       glBegin(GL_LINE_STRIP);
       glColor3ub(COLOR_RED);
-      radians = degreered * atan2(0.0f, -1.0f) / 180.f;
+      radians = degreered * atan2(0.0f, -1.0f) / 180.0f;
       xcircle = (R) * sin(radians);
       ycircle = (R) * cos(radians);
       glVertex2f(xcircle, ycircle);

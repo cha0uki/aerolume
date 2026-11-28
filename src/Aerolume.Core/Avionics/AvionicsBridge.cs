@@ -20,7 +20,7 @@ public sealed class AvionicsBridge
         var m = sim.Model;
         var t = m.Telemetry;
         var c = m.Config;
-        RenderObject.m_pDataSource.AcfType = 0;                     // generic X-Plane aircraft path
+        RenderObject.Data.AcfType = 0;                     // generic X-Plane aircraft path
 
         SetI("sim/cockpit/electrical/avionics_on", 1);
         // attitude and heading

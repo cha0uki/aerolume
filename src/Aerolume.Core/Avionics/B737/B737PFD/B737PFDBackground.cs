@@ -57,13 +57,13 @@ public class B737PFDBackground : GaugeComponent
 
     public override void Render()
     {
-    string buffer = ""; // temporary buffer for text
-    memset(buffer,0,sizeof(buffer));
+    CStr buffer = new(30); // temporary buffer for text
+    buffer.Clear();
     float fontHeight = 5;
     float fontWidth = 5;
     float lineWidth = 3.0f;
-    float rawGlideslope;
-    float rawLocalizer;
+    float rawGlideslope = 0;
+    float rawLocalizer = 0;
 
     // Call base class to setup viewport and projection
     base.Render();
@@ -76,7 +76,7 @@ public class B737PFDBackground : GaugeComponent
     bool is_captain = (this.GetArg() == 0);
     bool is_copilot = (this.GetArg() == 1);
     
-    int acf_type = m_pDataSource.GetAcfType();
+    int acf_type = (int)( (int)(m_pDataSource.GetAcfType()));
 
     FltPtr ap_speed = null!;
     IntP ap_speed_is_mach = null!;
@@ -349,7 +349,7 @@ public class B737PFDBackground : GaugeComponent
     }
     
     if (ias_mach.V != FLT_MISS) {
-      // 1.f Plot Mach number below the speed tape
+      // 1.0f Plot Mach number below the speed tape
     
       glColor3ub(COLOR_WHITE);
       glLineWidth(lineWidth);
@@ -357,10 +357,10 @@ public class B737PFDBackground : GaugeComponent
       m_pFontManager.SetSize(m_Font, fontWidth, fontHeight);
     
       buffer = sprintf( "%5.3f", ias_mach.V);
-      m_pFontManager.Print(10,25+0, &buffer[0], m_Font);
+      m_pFontManager.Print(10,25+0, buffer, m_Font);
     }
 
-    // 2.f Plot Autopilot dialed speed above the speed tape
+    // 2.0f Plot Autopilot dialed speed above the speed tape
 
     glColor3ub(COLOR_VIOLET);
     glLineWidth(lineWidth);
@@ -370,14 +370,14 @@ public class B737PFDBackground : GaugeComponent
     if (ap_speed.V != FLT_MISS) {
       if (ap_speed_is_mach.V == 1) {
 	buffer = sprintf( "%03.2f", ap_speed.V);
-	m_pFontManager.Print(15,170+3, &buffer[0], m_Font);
+	m_pFontManager.Print(15,170+3, buffer, m_Font);
       } else {
 	buffer = sprintf( "%4.0f", ap_speed.V);
-	m_pFontManager.Print(14,170+3, &buffer[0], m_Font);
+	m_pFontManager.Print(14,170+3, buffer, m_Font);
       }
     }
 
-    // 3.f Plot dialed barometric pressure in In Hg below the altitude tape
+    // 3.0f Plot dialed barometric pressure in In Hg below the altitude tape
 
 
     if ((acf_type == 2) || (acf_type == 3)) {
@@ -387,14 +387,14 @@ public class B737PFDBackground : GaugeComponent
 	glLineWidth(lineWidth);
 	if (altimeter_set_std.V == 1) {
 	  buffer = "STD";
-	  m_pFontManager.Print(153,25+0, &buffer[0], m_Font);
+	  m_pFontManager.Print(153,25+0, buffer, m_Font);
 	} else {
 	  if (altimeter_pressure_unit.V == 1) {
 	    buffer = sprintf( "%4.0f hPa", altimeter_pressure.V/0.029530f);
-	    m_pFontManager.Print(150,25+0, &buffer[0], m_Font);
+	    m_pFontManager.Print(150,25+0, buffer, m_Font);
 	  } else {
 	    buffer = sprintf( "%4.2f In", altimeter_pressure.V);
-	    m_pFontManager.Print(150,25+0, &buffer[0], m_Font);
+	    m_pFontManager.Print(150,25+0, buffer, m_Font);
 	  }
 	}
       }
@@ -405,10 +405,10 @@ public class B737PFDBackground : GaugeComponent
 	if (altimeter_preset_show.V == 1) {
 	  if (altimeter_pressure_unit.V == 1) {
 	    buffer = sprintf( "%4.0f hPa", altimeter_pressure_preset.V/0.029530f);
-	    m_pFontManager.Print(155,18+0, &buffer[0], m_Font);
+	    m_pFontManager.Print(155,18+0, buffer, m_Font);
 	  } else {
 	    buffer = sprintf( "%4.2f In", altimeter_pressure_preset.V);
-	    m_pFontManager.Print(155,18+0, &buffer[0], m_Font);
+	    m_pFontManager.Print(155,18+0, buffer, m_Font);
 	  }
 	}
       }
@@ -419,75 +419,75 @@ public class B737PFDBackground : GaugeComponent
 	glLineWidth(lineWidth);
 	if (roundf(altimeter_pressure.V*100) == 2992) {
 	  buffer = "STD";
-	  m_pFontManager.Print(153,25+0, &buffer[0], m_Font);
+	  m_pFontManager.Print(153,25+0, buffer, m_Font);
 	} else {
 	  if (altimeter_pressure_unit.V == 1) {
 	    buffer = sprintf( "%4.0f hPa", altimeter_pressure.V/0.029530f);
-	    m_pFontManager.Print(150,25+0, &buffer[0], m_Font);
+	    m_pFontManager.Print(150,25+0, buffer, m_Font);
 	  } else {
 	    buffer = sprintf( "%4.2f In", altimeter_pressure.V);
-	    m_pFontManager.Print(150,25+0, &buffer[0], m_Font);
+	    m_pFontManager.Print(150,25+0, buffer, m_Font);
 	  }
 	}
       }
     }
 
-    // 4.f Plot dialed Autopilot altitude in feet above the altitude tape
+    // 4.0f Plot dialed Autopilot altitude in feet above the altitude tape
 
     glColor3ub(COLOR_VIOLET);
     glLineWidth(lineWidth);
 
     if (ap_altitude.V != FLT_MISS) {
-      int thousands = (int) ap_altitude.V / 1000.0f;
-      int hundreds = (int) ap_altitude.V - thousands*1000.0f;
+      int thousands = (int)( (int)((int) ap_altitude.V / 1000.0f));
+      int hundreds = (int)( (int)((int) ap_altitude.V - thousands*1000.0f));
       buffer = sprintf( "%2d", thousands);
       m_pFontManager.SetSize(m_Font, 1.15f*fontWidth, 1.35f*fontHeight);
       if (thousands >= 10) {
-	m_pFontManager.Print(151.5f,170+3, &buffer[0], m_Font);
+	m_pFontManager.Print(151.5f,170+3, buffer, m_Font);
 	buffer = sprintf( "%03d", hundreds);
 	m_pFontManager.SetSize(m_Font, 1.00f*fontWidth, 1.15f*fontHeight);
-	m_pFontManager.Print(161.5f,170+3, &buffer[0], m_Font);
+	m_pFontManager.Print(161.5f,170+3, buffer, m_Font);
       } else if (thousands >= 1) {
-	m_pFontManager.Print(154.0f,170+3, &buffer[0], m_Font);
+	m_pFontManager.Print(154.0f,170+3, buffer, m_Font);
 	buffer = sprintf( "%03d", hundreds);
 	m_pFontManager.SetSize(m_Font, 1.00f*fontWidth, 1.15f*fontHeight);
-	m_pFontManager.Print(161.5f,170+3, &buffer[0], m_Font);
+	m_pFontManager.Print(161.5f,170+3, buffer, m_Font);
       } else {
 	if (hundreds > 0) {
 	  buffer = sprintf( "%03d", hundreds);
 	  m_pFontManager.SetSize(m_Font, 1.00f*fontWidth, 1.15f*fontHeight);
-	  m_pFontManager.Print(161.5f,170+3, &buffer[0], m_Font);
+	  m_pFontManager.Print(161.5f,170+3, buffer, m_Font);
 	} else {
 	  buffer = sprintf( "%d", hundreds);
 	  m_pFontManager.SetSize(m_Font, 1.00f*fontWidth, 1.15f*fontHeight);
-	  m_pFontManager.Print(170.0f,170+3, &buffer[0], m_Font);
+	  m_pFontManager.Print(170.0f,170+3, buffer, m_Font);
 	}
       }
       if ((acf_type == 2) || (acf_type == 3)) {
 	if (alt_is_meters.V == 1) {
-	  int ap_altitude_meters = (int) ap_altitude.V * 0.3048f;
+	  int ap_altitude_meters = (int)( (int)((int) ap_altitude.V * 0.3048f));
 	  buffer = sprintf( "%d", ap_altitude_meters);
 	  m_pFontManager.SetSize(m_Font, 1.0f*fontWidth, 1.15f*fontHeight);
 	  if (ap_altitude_meters >= 10000) {
-	    m_pFontManager.Print(165-0.85f*4.0f*fontWidth,170+12, &buffer[0], m_Font);
+	    m_pFontManager.Print(165-0.85f*4.0f*fontWidth,170+12, buffer, m_Font);
 	  } else if (ap_altitude_meters > 1000) {
-	    m_pFontManager.Print(165-0.85f*3.0f*fontWidth,170+12, &buffer[0], m_Font);
+	    m_pFontManager.Print(165-0.85f*3.0f*fontWidth,170+12, buffer, m_Font);
 	  } else if (ap_altitude_meters > 100) {
-	    m_pFontManager.Print(165-0.85f*2.0f*fontWidth,170+12, &buffer[0], m_Font);
+	    m_pFontManager.Print(165-0.85f*2.0f*fontWidth,170+12, buffer, m_Font);
 	  } else if (ap_altitude_meters > 10 ) {
-	    m_pFontManager.Print(165-0.85f*fontWidth,170+12, &buffer[0], m_Font);
+	    m_pFontManager.Print(165-0.85f*fontWidth,170+12, buffer, m_Font);
 	  } else {
-	    m_pFontManager.Print(165,170+12, &buffer[0], m_Font);
+	    m_pFontManager.Print(165,170+12, buffer, m_Font);
 	  }
 	  glColor3ub(COLOR_CYAN);
 	  buffer = sprintf( "M");
 	  m_pFontManager.SetSize(m_Font, 0.75f*fontWidth, 0.9f*fontHeight);
-	  m_pFontManager.Print(170,170+12, &buffer[0], m_Font);
+	  m_pFontManager.Print(170,170+12, buffer, m_Font);
 	}
       }
     }
 
-    // 5.f Plot MCP states above PFD 
+    // 5.0f Plot MCP states above PFD 
 
     // Draw in gray
     glColor3ub(COLOR_GRAYBLUE);
@@ -543,31 +543,31 @@ public class B737PFDBackground : GaugeComponent
 	if (ap_spd_mode.V == 1) {
 	  glColor3ub(COLOR_WHITE);
 	  buffer = "ARM";
-	  m_pFontManager.Print(49,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(49,183+8, buffer, m_Font);
 	} else if (ap_spd_mode.V == 2) {
 	  glColor3ub(COLOR_GREEN);
 	  buffer = "N1";
-	  m_pFontManager.Print(50,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(50,183+8, buffer, m_Font);
 	} else if (ap_spd_mode.V == 3) {
 	  glColor3ub(COLOR_GREEN);
 	  buffer = "MCP SPD";
-	  m_pFontManager.Print(44,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(44,183+8, buffer, m_Font);
 	} else if (ap_spd_mode.V == 4) {
 	  glColor3ub(COLOR_GREEN);
 	  buffer = "FMC SPD";
-	  m_pFontManager.Print(44,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(44,183+8, buffer, m_Font);
 	} else if (ap_spd_mode.V == 5) {
 	  glColor3ub(COLOR_GREEN);
 	  buffer = "GA";
-	  m_pFontManager.Print(44,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(44,183+8, buffer, m_Font);
 	} else if (ap_spd_mode.V == 6) {
 	  glColor3ub(COLOR_GREEN);
 	  buffer = "THR HLD";
-	  m_pFontManager.Print(44,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(44,183+8, buffer, m_Font);
 	} else if (ap_spd_mode.V == 7) {
 	  glColor3ub(COLOR_GREEN);
 	  buffer = "RETARD";
-	  m_pFontManager.Print(46,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(46,183+8, buffer, m_Font);
 	}
       }
 
@@ -590,19 +590,19 @@ public class B737PFDBackground : GaugeComponent
 	// Green Text on Gray
 	if (ap_hdg_mode.V == 1) {
 	  buffer = "HDG SEL";
-	  m_pFontManager.Print(77,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(77,183+8, buffer, m_Font);
 	} else if (ap_hdg_mode.V == 2) {
 	  buffer = "VOR LOC";
-	  m_pFontManager.Print(77,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(77,183+8, buffer, m_Font);
 	} else if (ap_hdg_mode.V == 3) {
 	  buffer = "LNAV";
-	  m_pFontManager.Print(81,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(81,183+8, buffer, m_Font);
 	} else if (ap_hdg_mode.V == 4) {
 	  buffer = "ROLLOUT";
-	  m_pFontManager.Print(77,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(77,183+8, buffer, m_Font);
 	} else if (ap_hdg_mode.V == 5) {
 	  buffer = "FAC";
-	  m_pFontManager.Print(77,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(77,183+8, buffer, m_Font);
 	}
       }
  
@@ -624,37 +624,37 @@ public class B737PFDBackground : GaugeComponent
 	
 	if (ap_alt_mode.V == 1) {
 	  buffer = "V/S";
-	  m_pFontManager.Print(119,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(119,183+8, buffer, m_Font);
 	} else if (ap_alt_mode.V == 2) {
 	  buffer = "MCP SPD";
-	  m_pFontManager.Print(111,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(111,183+8, buffer, m_Font);
 	} else if (ap_alt_mode.V == 3) {
 	  buffer = "ALT/ACQ";
-	  m_pFontManager.Print(111,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(111,183+8, buffer, m_Font);
 	} else if (ap_alt_mode.V == 4) {
 	  buffer = "ALT HOLD";
-	  m_pFontManager.Print(110,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(110,183+8, buffer, m_Font);
 	} else if (ap_alt_mode.V == 5) {
 	  buffer = "G/S";
-	  m_pFontManager.Print(119,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(119,183+8, buffer, m_Font);
 	} else if (ap_alt_mode.V == 6) {
 	  buffer = "FLARE";
-	  m_pFontManager.Print(114,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(114,183+8, buffer, m_Font);
 	} else if (ap_alt_mode.V == 7) {
 	  buffer = "G/P";
-	  m_pFontManager.Print(119,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(119,183+8, buffer, m_Font);
 	} else if (ap_alt_mode.V == 8) {
 	  buffer = "VNAV SPD";
-	  m_pFontManager.Print(111,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(111,183+8, buffer, m_Font);
 	} else if (ap_alt_mode.V == 9) {
 	  buffer = "VNAV PTH";
-	  m_pFontManager.Print(110,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(110,183+8, buffer, m_Font);
 	} else if (ap_alt_mode.V == 10) {
 	  buffer = "VNAV ALT";
-	  m_pFontManager.Print(110,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(110,183+8, buffer, m_Font);
 	} else if (ap_alt_mode.V == 11) {
 	  buffer = "TO/GA";
-	  m_pFontManager.Print(114,183+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(114,183+8, buffer, m_Font);
 	}
       }
 
@@ -686,31 +686,31 @@ public class B737PFDBackground : GaugeComponent
 	// White Text on Gray
 	/*
 	buffer = "LNAV ARM";
-	m_pFontManager.Print(76,172+8, &buffer[0], m_Font);
+	m_pFontManager.Print(76,172+8, buffer, m_Font);
 	buffer = "VOR LOC";
-	m_pFontManager.Print(77,172+8, &buffer[0], m_Font);
+	m_pFontManager.Print(77,172+8, buffer, m_Font);
 	*/
 	if (ap_hdg_mode_arm.V == 1) {
 	  buffer = "VOR/LOC";
-	  m_pFontManager.Print(76,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(76,172+8, buffer, m_Font);
 	} else if (ap_hdg_mode_arm.V == 2) {
 	  buffer = "ROLLOUT";
-	  m_pFontManager.Print(76,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(76,172+8, buffer, m_Font);
 	} else if (ap_hdg_mode_arm.V == 3) {
 	  buffer = "LNAV";
-	  m_pFontManager.Print(81,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(81,172+8, buffer, m_Font);
 	} else if (ap_hdg_mode_arm.V == 4) {
 	  buffer = "FAC";
-	  m_pFontManager.Print(83,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(83,172+8, buffer, m_Font);
 	} else if (ap_hdg_mode_arm.V == 5) {
 	  buffer = "LNAV VOR/LOC";
-	  m_pFontManager.Print(73,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(73,172+8, buffer, m_Font);
 	} else if (ap_hdg_mode_arm.V == 6) {
 	  buffer = "LNAV ROLLOUT";
-	  m_pFontManager.Print(73,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(73,172+8, buffer, m_Font);
 	} else if (ap_hdg_mode_arm.V == 7) {
 	  buffer = "LNAV FAC";
-	  m_pFontManager.Print(76,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(76,172+8, buffer, m_Font);
 	}
 
 
@@ -735,22 +735,22 @@ public class B737PFDBackground : GaugeComponent
 
 	if (ap_alt_mode_arm.V == 1) {
 	  buffer = "G/S";
-	  m_pFontManager.Print(119,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(119,172+8, buffer, m_Font);
 	} else if (ap_alt_mode_arm.V == 2) {
 	  buffer = "V/S";
-	  m_pFontManager.Print(119,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(119,172+8, buffer, m_Font);
 	} else if (ap_alt_mode_arm.V == 3) {
 	  buffer = "FLARE";
-	  m_pFontManager.Print(114,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(114,172+8, buffer, m_Font);
 	} else if (ap_alt_mode_arm.V == 4) {
 	  buffer = "G/P";
-	  m_pFontManager.Print(114,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(114,172+8, buffer, m_Font);
 	} else if (ap_alt_mode_arm.V == 5) {
 	  buffer = "VNAV";
-	  m_pFontManager.Print(116,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(116,172+8, buffer, m_Font);
 	} else if (ap_alt_mode_arm.V == 6) {
 	  buffer = "G/S V/S";
-	  m_pFontManager.Print(113,172+8, &buffer[0], m_Font);
+	  m_pFontManager.Print(113,172+8, buffer, m_Font);
 	}
       }
 
@@ -764,10 +764,10 @@ public class B737PFDBackground : GaugeComponent
       if (ap_single_ch.V == 1) {
 	glColor3ub(COLOR_YELLOW);
 	buffer = "SINGLE CH";
-	m_pFontManager.Print(70,155+0, &buffer[0], m_Font);
+	m_pFontManager.Print(70,155+0, buffer, m_Font);
       } else if (ap_autoland.V == 1) {
 	buffer = "LAND 3";
-	m_pFontManager.Print(75,155+0, &buffer[0], m_Font);
+	m_pFontManager.Print(75,155+0, buffer, m_Font);
 	if (cmd_rec.V == 1) {
 	  glLineWidth(lineWidth);
 	  glBegin(GL_LINE_LOOP);
@@ -781,7 +781,7 @@ public class B737PFDBackground : GaugeComponent
 	if ((((cmd_a_status.V == 1) || (cmd_b_status.V == 1)) && (acf_type >= 1)) ||
 	    (((fd_a_status.V == 2) || (fd_b_status.V == 2)) && (acf_type == 0))) {
 	  buffer = "CMD";
-	  m_pFontManager.Print(80,155+0, &buffer[0], m_Font);	  
+	  m_pFontManager.Print(80,155+0, buffer, m_Font);	  
 	  if (cmd_rec.V == 1) {
 	    glLineWidth(lineWidth);
 	    glBegin(GL_LINE_LOOP);
@@ -793,7 +793,7 @@ public class B737PFDBackground : GaugeComponent
 	  }
 	} else {
 	  buffer = "FD";
-	  m_pFontManager.Print(84,155+0, &buffer[0], m_Font);
+	  m_pFontManager.Print(84,155+0, buffer, m_Font);
 	  if (cmd_rec.V == 1) {
 	    glLineWidth(lineWidth);
 	    glBegin(GL_LINE_LOOP);
@@ -811,7 +811,7 @@ public class B737PFDBackground : GaugeComponent
     // Draw the glideslope and localizer displays to the right and bottom of the ADI
        
     // Set up the circle
-    CircleEvaluator aCircle;
+    CircleEvaluator aCircle = new();
     aCircle.SetRadius(2.0f);
     aCircle.SetArcStartEnd(0,360);
     aCircle.SetDegreesPerPoint(10);
@@ -1075,7 +1075,7 @@ public class B737PFDBackground : GaugeComponent
 	m_pFontManager.SetSize(m_Font, fontHeight*1.5f, fontWidth*1.5f);
 	glColor3ub(COLOR_RED);
 	buffer = "PULL UP";
-	m_pFontManager.Print(70,42, &buffer[0], m_Font);
+	m_pFontManager.Print(70,42, buffer, m_Font);
       }
     }
     // draw Wind Shear Warning in RED
@@ -1084,7 +1084,7 @@ public class B737PFDBackground : GaugeComponent
 	m_pFontManager.SetSize(m_Font, fontHeight*1.5f, fontWidth*1.5f);
 	glColor3ub(COLOR_RED);
 	buffer = "WINDSHEAR";
-	m_pFontManager.Print(58,42, &buffer[0], m_Font);
+	m_pFontManager.Print(58,42, buffer, m_Font);
       }
     }
 
@@ -1099,9 +1099,9 @@ public class B737PFDBackground : GaugeComponent
 	  buffer = "BARO";
 	}
       }
-      m_pFontManager.Print(117,35, &buffer[0], m_Font);
+      m_pFontManager.Print(117,35, buffer, m_Font);
       buffer = sprintf( "%4.0f", altimeter_minimum.V);
-      m_pFontManager.Print(125,28, &buffer[0], m_Font);
+      m_pFontManager.Print(125,28, buffer, m_Font);
     }
 
     // draw reference landing speed
@@ -1112,7 +1112,7 @@ public class B737PFDBackground : GaugeComponent
 	m_pFontManager.SetSize(m_Font, fontWidth, fontHeight);
 	glColor3ub(COLOR_GREEN);
 	buffer = "REF";
-	m_pFontManager.Print(40,35, &buffer[0], m_Font);
+	m_pFontManager.Print(40,35, buffer, m_Font);
 	if (vref.V == vref15.V) {
 	  buffer = sprintf( "15/%i", (int) vref.V);
 	} else if (vref.V == vref25.V) {
@@ -1124,7 +1124,7 @@ public class B737PFDBackground : GaugeComponent
 	} else {
 	  buffer = sprintf( "30/%i", (int) vref.V);
 	}
-	m_pFontManager.Print(40,28, &buffer[0], m_Font);
+	m_pFontManager.Print(40,28, buffer, m_Font);
       }
     }
 
@@ -1134,7 +1134,7 @@ public class B737PFDBackground : GaugeComponent
       float R = 11.0f;
       float xcircle = 130;
       float ycircle = 164;
-      CircleEvaluator bCircle;
+      CircleEvaluator bCircle = new();
       
       m_pFontManager.SetSize(m_Font, 3.8f, 3.8f);
       glLineWidth(lineWidth);
@@ -1162,9 +1162,9 @@ public class B737PFDBackground : GaugeComponent
       glEnd();
 
       glColor3ub(COLOR_WHITE);
-      float radians;
+      float radians = 0;
       for (float degrees = minDegrees; degrees <= maxDegrees; degrees += 45.0f) {
-	radians = degrees * atan2(0.0f, -1.0f) / 180.f;
+	radians = degrees * atan2(0.0f, -1.0f) / 180.0f;
 	glBegin(GL_LINE_STRIP);
 	glVertex2f(xcircle + R * sin(radians),
 		   ycircle + R * cos(radians));
@@ -1173,7 +1173,7 @@ public class B737PFDBackground : GaugeComponent
 	glEnd();
       }
       if ((aoa.V < 20.0f) && (aoa.V > -5.0f)) {
-	radians = ((20.0f-aoa.V)*9.0f - 45.0f) * atan2(0.0f, -1.0f) / 180.f;
+	radians = ((20.0f-aoa.V)*9.0f - 45.0f) * atan2(0.0f, -1.0f) / 180.0f;
 	glBegin(GL_LINE_STRIP);
 	glVertex2f(xcircle,
 		   ycircle);
@@ -1182,10 +1182,10 @@ public class B737PFDBackground : GaugeComponent
 	glEnd();
       
 	buffer = sprintf( "%2.1f", aoa.V);
-	m_pFontManager.Print(xcircle-11.0f,ycircle-5.5f, &buffer[0], m_Font);
+	m_pFontManager.Print(xcircle-11.0f,ycircle-5.5f, buffer, m_Font);
       } else {
 	buffer = sprintf( "0.0");
-	m_pFontManager.Print(xcircle-11.0f,ycircle-5.5f, &buffer[0], m_Font);
+	m_pFontManager.Print(xcircle-11.0f,ycircle-5.5f, buffer, m_Font);
       }
 
     }
@@ -1196,15 +1196,15 @@ public class B737PFDBackground : GaugeComponent
 	m_pFontManager.SetSize(m_Font, 4.5f, 5.5f);
 	glColor3ub(COLOR_ORANGE);
 	buffer = "NO";
-	m_pFontManager.Print(32,130, &buffer[0], m_Font); 
+	m_pFontManager.Print(32,130, buffer, m_Font); 
 	buffer = "V";
-	m_pFontManager.Print(34,123, &buffer[0], m_Font); 
+	m_pFontManager.Print(34,123, buffer, m_Font); 
 	buffer = "S";
-	m_pFontManager.Print(34,116, &buffer[0], m_Font); 
+	m_pFontManager.Print(34,116, buffer, m_Font); 
 	buffer = "P";
-	m_pFontManager.Print(34,109, &buffer[0], m_Font); 
+	m_pFontManager.Print(34,109, buffer, m_Font); 
 	buffer = "D";
-	m_pFontManager.Print(34,101, &buffer[0], m_Font); 
+	m_pFontManager.Print(34,101, buffer, m_Font); 
        }
 
       // NAV Text on PFD
