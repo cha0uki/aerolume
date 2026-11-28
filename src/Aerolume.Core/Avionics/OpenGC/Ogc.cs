@@ -47,6 +47,12 @@ public sealed class BytePtr
     public BytePtr(int n) { A = new byte[Math.Max(n, 1)]; }
     public byte V { get => A[0]; set => A[0] = value; }
     public byte this[int i] { get => (uint)i < A.Length ? A[i] : (byte)0; set { if ((uint)i < A.Length) A[i] = value; } }
+    /// <summary>C string semantics: bytes up to the first NUL.</summary>
+    public override string ToString()
+    {
+        int n = Array.IndexOf(A, (byte)0); if (n < 0) n = A.Length;
+        return System.Text.Encoding.Latin1.GetString(A, 0, n);
+    }
 }
 
 /// <summary>Global dataref store shared by gauges (written by the simulation bridge each frame).</summary>

@@ -366,7 +366,7 @@ public class B737PFDSpeedTape : GaugeComponent
 
       if ((acf_type == 2) || (acf_type == 3)) {
 	if ((min_speed.V != FLT_MISS) && (min_speed_show.V == 1.0f)) {
-	  float minspdLocation = float(min_speed.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float minspdLocation = (float)(min_speed.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 
 	  int nbox = (int) (minspdLocation / tickSpacing*0.30f * 5.0f + 3.0f);
 
@@ -384,7 +384,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  }
 
 	  if ((min_maneuver_speed.V != FLT_MISS) && (min_maneuver_speed_show.V == 1.0f)) {
-	    float minmaneuverspdLocation = float(min_maneuver_speed.V - ias_flt) *
+	    float minmaneuverspdLocation = (float)(min_maneuver_speed.V - ias_flt) *
 	      tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	    glColor3ub(COLOR_ORANGE);
 	    glLineWidth(lineWidth);
@@ -399,7 +399,7 @@ public class B737PFDSpeedTape : GaugeComponent
       
       if ((acf_type == 2) || (acf_type == 3)) {
 	if (max_speed.V != FLT_MISS) {
-	  float maxspdLocation = float(max_speed.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float maxspdLocation = (float)(max_speed.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 
 	  int nbox = (int) ((m_PhysicalSize.y - maxspdLocation) / tickSpacing*0.30f * 5.0f + 3.0f);
 
@@ -417,7 +417,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  }
 	  
 	  if ((max_maneuver_speed.V != FLT_MISS) && (max_maneuver_speed_show.V == 1.0f)) {
-	    float maxmaneuverspdLocation = float(max_maneuver_speed.V - ias_flt) *
+	    float maxmaneuverspdLocation = (float)(max_maneuver_speed.V - ias_flt) *
 	      tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	    glColor3ub(COLOR_ORANGE);
 	    glLineWidth(lineWidth);
@@ -435,9 +435,9 @@ public class B737PFDSpeedTape : GaugeComponent
 	float mcpspdLocation;
 	if (ap_speed_is_mach.V == 1) {
 	  // approximate knots with standard formula (20degC / dry air)
-	  mcpspdLocation = float(ap_speed.V * 661.0f - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  mcpspdLocation = (float)(ap_speed.V * 661.0f - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	} else {
-	  mcpspdLocation = float(ap_speed.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  mcpspdLocation = (float)(ap_speed.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	}
 
 	//printf("%f %i %f \n",ap_speed.V, ap_speed_is_mach.V, mcpspdLocation);
@@ -461,7 +461,7 @@ public class B737PFDSpeedTape : GaugeComponent
       // draw reference speeds
       if ((acf_type == 2) || (acf_type == 3)) {
 	if ((vref.V != FLT_MISS) && (vref.V != 0.0f) && (vref_show.V == 1)) {
-	  float vLocation = float(vref.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(vref.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
     
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "REF";
@@ -474,7 +474,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glEnd();    
 	}
 	if ((v1.V != FLT_MISS) && (v1.V != 0.0f) && (v1_show.V == 1)) {
-	  float vLocation = float(v1.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(v1.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
     
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "V1";
@@ -488,7 +488,7 @@ public class B737PFDSpeedTape : GaugeComponent
     
 	}
 	if ((v2.V != FLT_MISS) && (v2.V != 0.0f) && (v2_show.V == 1)) {
-	  float vLocation = float(v2.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(v2.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
     
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "V2";
@@ -502,7 +502,7 @@ public class B737PFDSpeedTape : GaugeComponent
     
 	}
 	if ((vr.V != FLT_MISS) && (vr.V != 0.0f) && (vr_show.V == 1)) {
-	  float vLocation = float(vr.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(vr.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
     
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "VR";
@@ -519,7 +519,7 @@ public class B737PFDSpeedTape : GaugeComponent
       /* Speeds only specific to ZIBO */
       if ((acf_type == 2) || (acf_type == 3)) {
 	if ((v2_15.V != FLT_MISS) && (v2_15.V != 0.0f) && (v2_15_show.V == 1)) {
-	  float vLocation = float(v2_15.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(v2_15.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	  
 	  glColor3ub(COLOR_WHITE);
 	  glLineWidth(lineWidth);
@@ -535,7 +535,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	}
 	
 	if ((flap0.V != FLT_MISS) && (flap_show_0.V == 1)) {
-	  float vLocation = float(flap0.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(flap0.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	  
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "UP";
@@ -548,7 +548,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glEnd();
 	}
 	if ((flap1.V != FLT_MISS) && (flap_show_1.V == 1)) {
-	  float vLocation = float(flap1.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(flap1.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	  
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "1";
@@ -561,7 +561,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glEnd();
 	}
 	if ((flap2.V != FLT_MISS) && (flap_show_2.V == 1)) {
-	  float vLocation = float(flap2.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(flap2.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	  
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "2";
@@ -574,7 +574,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glEnd();
 	}
 	if ((flap5.V != FLT_MISS) && (flap_show_5.V == 1)) {
-	  float vLocation = float(flap5.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(flap5.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	  
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "5";
@@ -587,7 +587,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glEnd();
 	}
 	if ((flap10.V != FLT_MISS) && (flap_show_10.V == 1)) {
-	  float vLocation = float(flap10.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(flap10.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	  
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "10";
@@ -600,7 +600,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glEnd();
 	}
 	if ((flap15.V != FLT_MISS) && (flap_show_15.V == 1)) {
-	  float vLocation = float(flap15.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(flap15.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	  
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "15";
@@ -613,7 +613,7 @@ public class B737PFDSpeedTape : GaugeComponent
 	  glEnd();
 	}
 	if ((flap25.V != FLT_MISS) && (flap_show_25.V == 1)) {
-	  float vLocation = float(flap25.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	  float vLocation = (float)(flap25.V - ias_flt) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 	  
 	  glColor3ub(COLOR_GREEN);
 	  buffer2 = "25";
@@ -629,7 +629,7 @@ public class B737PFDSpeedTape : GaugeComponent
       }
 
       if ((speed_acceleration.V != FLT_MISS) && (fabs(speed_acceleration.V) > 0.1f)) {
-	float vLocation = float(speed_acceleration.V*10.0f) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
+	float vLocation = (float)(speed_acceleration.V*10.0f) * tickSpacing / 10.0f + m_PhysicalSize.y/2;
 
 	glColor3ub(COLOR_GREEN);
 	glLineWidth(lineWidth);

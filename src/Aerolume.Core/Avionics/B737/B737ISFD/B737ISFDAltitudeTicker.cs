@@ -205,7 +205,7 @@ public class B737ISFDAltitudeTicker : GaugeComponent
       int hundredup;
       int hundreddown;
       if (negative) {
-	hundredup = (hundred-1+10)%10;\
+	hundredup = (hundred-1+10)%10;
 	hundreddown = (hundred+1)%10;
       } else {
 	hundredup = (hundred+1)%10;

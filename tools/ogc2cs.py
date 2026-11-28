@@ -153,6 +153,15 @@ def convert_body(body, ptr_names, cls):
     b = re.sub(r'\bbool\s+(\w+)\s*\[', r'bool[] \1 = new bool[', b)
     b = re.sub(r'\b(\w+)\.SetSize\(', r'\1.SetSize(', b)
 
+    # C++ function-style casts: float(x) -> (float)(x)
+    b = re.sub(r'(?<![\w.])(float|int)\(', r'(\1)(', b)
+    # line continuations
+    b = re.sub(r'\\[ \t]*\n', '\n', b)
+    # degree-sign fix-up loops over a char buffer
+    b = re.sub(r'for\s*\(\s*long\s+uint\s+i\s*=\s*0\s*;\s*i\s*<\s*sizeof\s*\(\s*(\w+)\s*\)\s*;\s*i\+\+\s*\)\s*\{[^{}]*\}',
+               r'\1 = \1.Replace((char)61, (char)176).Replace((char)96, (char)176);', b)
+    b = re.sub(r'\blong\s+uint\b', 'int', b)
+
     # restore strings
     b = re.sub(r'@@S(\d+)@@', lambda m: strings[int(m.group(1))], b)
     return b

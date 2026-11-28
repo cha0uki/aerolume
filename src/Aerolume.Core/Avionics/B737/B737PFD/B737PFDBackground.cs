@@ -1236,10 +1236,7 @@ public class B737PFDBackground : GaugeComponent
       if (text1[0] != 32) {
 	buffer = sprintf( "%s", text1 );
 	/* fix degree sign */
-	for (long uint i=0; i<sizeof(buffer); i++) {
-	  if (((int) buffer[i]) == 61) buffer[i] = (char) 176; // X737
-	  if (((int) buffer[i]) == 96) buffer[i] = (char) 176; // ZIBO
-	}
+	buffer = buffer.Replace((char)61, (char)176).Replace((char)96, (char)176);
 	m_pFontManager.SetSize(m_Font, 4, 4.5f);
 	glColor3ub(COLOR_WHITE);
 	m_pFontManager.Print(42,170,buffer, m_Font);
@@ -1248,10 +1245,7 @@ public class B737PFDBackground : GaugeComponent
       if (text1a[0] != 32) {
 	buffer = sprintf( "%s", text1a );
 	/* fix degree sign */
-	for (long uint i=0; i<sizeof(buffer); i++) {
-	  if (((int) buffer[i]) == 61) buffer[i] = (char) 176; // X737
-	  if (((int) buffer[i]) == 96) buffer[i] = (char) 176; // ZIBO
-	}
+	buffer = buffer.Replace((char)61, (char)176).Replace((char)96, (char)176);
 	m_pFontManager.SetSize(m_Font, 4, 4.5f);
 	glColor3ub(COLOR_ORANGE);
 	m_pFontManager.Print(42,170,buffer, m_Font);
