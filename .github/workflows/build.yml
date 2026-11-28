@@ -33,7 +33,7 @@ jobs:
       - name: Select Xcode
         run: |
           ls /Applications | grep -i xcode || true
-          XC=$(ls -d /Applications/Xcode_[0-9]*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
+          XC=$(ls -d /Applications/Xcode_26.5*.app 2>/dev/null | sort -V | tail -1); [ -z "$XC" ] && XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$XC" ]; then sudo xcode-select -s "$XC"; fi
           xcodebuild -version
           dotnet --info | head -20
@@ -45,11 +45,11 @@ jobs:
           echo "Shaders compiled OK"
 
       - name: Install .NET iOS workload
-        run: dotnet workload install ios
+        run: dotnet workload install ios --version 10.0.401   # iOS 26.5 tools, matches Xcode 26.x
 
       - name: Build device app (Release, AOT, unsigned)
         run: |
-          dotnet build src/Aerolume.iOS/Aerolume.iOS.csproj -c Release -f net10.0-ios -r ios-arm64 -p:EnableCodeSigning=false
+          dotnet build src/Aerolume.iOS/Aerolume.iOS.csproj -c Release -f net10.0-ios -r ios-arm64 -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false
           APP=$(find src/Aerolume.iOS/bin/Release -type d -name "Aerolume.app" | grep ios-arm64 | head -1)
           echo "App bundle: $APP"
           test -n "$APP"
@@ -64,7 +64,7 @@ jobs:
           retention-days: 30
 
       - name: Build simulator app
-        run: dotnet build src/Aerolume.iOS/Aerolume.iOS.csproj -c Debug -f net10.0-ios -r iossimulator-arm64
+        run: dotnet build src/Aerolume.iOS/Aerolume.iOS.csproj -c Debug -f net10.0-ios -r iossimulator-arm64 -p:ValidateXcodeVersion=false
 
       - name: Screenshots in the iPhone simulator
         run: |
