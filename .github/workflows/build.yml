@@ -105,7 +105,7 @@ jobs:
           shoot 11-above-clouds     -scenario approach -camera orbit -miles 4 -yaw 0.5 -pitch 0.35 -dist 120
           shoot 12-787-orbit        -scenario runway   -camera orbit -aircraft b788 -yaw 2.3 -pitch 0.14 -dist 92
           shoot 13-737-front        -scenario runway   -camera orbit -yaw 0.6 -pitch 0.08 -dist 48
-          shoot 14-displays-runway  -scenario runway   -camera cockpit -lookpitch -0.28 -lookyaw 0.12
+          shoot 14-displays-runway  -scenario runway   -camera cockpit -lookpitch -0.28 -lookyaw 0.12 -route 0
           shoot 15-displays-final   -scenario approach -camera cockpit -miles 3 -lookpitch -0.28 -lookyaw 0.12
           shoot 16-displays-night   -scenario approach -camera cockpit -miles 3 -time night -lookpitch -0.28 -lookyaw 0.12
           xcrun simctl spawn "$DEV" log show --last 5m --style compact --predicate 'process == "Aerolume"' > shots/app-log.txt 2>&1 || true

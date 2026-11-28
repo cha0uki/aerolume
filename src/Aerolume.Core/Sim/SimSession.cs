@@ -34,6 +34,7 @@ public sealed class SimSession
     public double Clock;
     public readonly Autopilot Autopilot = new();
     public readonly EfisState Efis = new();
+    public readonly Fms Fms = new();
     /// <summary>Autobrake selector: 0 RTO, 1 OFF, 2..4 = 1..3, 5 MAX.</summary>
     public int Autobrake = 1;
     /// <summary>Positions of every panel switch the crew has touched (including ones with no simulated system yet).</summary>
@@ -95,6 +96,7 @@ public sealed class SimSession
 
     public void Update(float dt)
     {
+        Fms.Update(new Vector2(Model.Position.X, Model.Position.Z), Model.Telemetry.GroundSpeedKt);
         Autopilot.Update(this, dt);
         UpdateAutobrake();
         Model.Step(dt);

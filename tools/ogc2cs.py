@@ -97,6 +97,17 @@ def convert_body(body, ptr_names, cls):
     b = re.sub(r"'(?:\\.|[^'\\])'", keep, b)
 
     b = b.replace('->', '.')
+    # navigation database iteration (std::list) -> foreach; C string casts; projection out-params
+    b = re.sub(r'\b\w+::iterator\s+\w+\s*;', '', b)
+    b = re.sub(r'\b(?:GeographicHash|GeographicObjectList|FixList|NavaidList|AirportList)\s*\*\s*(\w+)\s*=', r'var \1 =', b)
+    b = re.sub(r'\blist\s*<\s*(?:OpenGC::)?GeographicObject\s*\*\s*>\s*\*\s*(\w+)\s*=', r'var \1 =', b)
+    b = re.sub(r'for\s*\(\s*(\w+)\s*=\s*(\w+)\.begin\(\)\s*;\s*\1\s*!=\s*\2\.end\(\)\s*;\s*\+\+\1\s*\)\s*\{', r'foreach (var \1 in \2) {', b)
+    b = re.sub(r'for\s*\(\s*(\w+)\s*=\s*(\w+)\.begin\(\)\s*;\s*\1\s*!=\s*(\w+)\s*;\s*\+\+\1\s*\)\s*\{', r'foreach (var \1 in \2) { if (\1 == \3) break;', b)
+    b = re.sub(r'\(\s*\*\s*(\w+)\s*\)\s*\.', r'\1.', b)
+    b = re.sub(r'\.c_str\(\)', '', b)
+    b = re.sub(r'\(\s*(?:const\s+)?(?:unsigned\s+)?char\s*\*\s*\)', '', b)
+    b = re.sub(r'\blonlat2gnomonic\s*\(\s*&?\s*(\w+)\s*,\s*&?\s*(\w+)\s*,\s*&\s*(\w+)\s*,\s*&\s*(\w+)\s*,\s*&?\s*(\w+)\s*,\s*&?\s*(\w+)\s*\)',
+               r'lonlat2gnomonic(\1, \2, out \3, out \4, \5, \6)', b)
     b = re.sub(r'\b(GaugeComponent|Gauge)::(Render|OnMouseDown)\s*\(', r'base.\2(', b)
     b = re.sub(r'\bthis\s*\.', 'this.', b)
     b = re.sub(r'\bNULL\b', 'null', b)

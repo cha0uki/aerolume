@@ -1,6 +1,6 @@
 namespace Aerolume.Core.Sim;
 
-public enum LateralMode { None, HdgSel, HdgHold }
+public enum LateralMode { None, HdgSel, HdgHold, Lnav }
 public enum VerticalMode { None, AltHold, VertSpeed, LvlChg, AltAcq }
 public enum ThrustMode { Off, Armed, Speed, N1, Retard }
 
@@ -73,6 +73,14 @@ public sealed class Autopilot
     }
 
     void RestoreLaw(SimSession s) { if (lawSaved) { s.Model.Law = lawBeforeEngage; lawSaved = false; } }
+
+    public void PressLnav(SimSession s)
+    {
+        if (Lateral == LateralMode.Lnav) { Lateral = LateralMode.HdgHold; holdHeading = s.Model.Telemetry.HeadingDeg; return; }
+        if (!s.Fms.HasRoute) { Announce?.Invoke("LNAV: no active route (MENU → Flight plan)"); return; }
+        Lateral = LateralMode.Lnav;
+        Announce?.Invoke($"LNAV · {s.Fms.ActiveWaypoint!.Name}");
+    }
 
     public void PressHdgSel() { Lateral = Lateral == LateralMode.HdgSel ? LateralMode.None : LateralMode.HdgSel; }
 
@@ -148,6 +156,11 @@ public sealed class Autopilot
             // ---- roll: heading -> bank -> roll rate
             float bankTarget = 0;
             if (Lateral == LateralMode.HdgSel) bankTarget = Math.Clamp(Wrap180(HeadingDeg - t.HeadingDeg) * 1.3f, -BankLimitDeg, BankLimitDeg);
+            else if (Lateral == LateralMode.Lnav)
+            {
+                if (!s.Fms.HasRoute) { Lateral = LateralMode.HdgHold; holdHeading = t.HeadingDeg; }
+                else bankTarget = Math.Clamp(Wrap180(s.Fms.LnavHeading(new System.Numerics.Vector2(m.Position.X, m.Position.Z)) - t.HeadingDeg) * 1.3f, -25, 25);
+            }
             else if (Lateral == LateralMode.HdgHold) bankTarget = Math.Clamp(Wrap180(holdHeading - t.HeadingDeg) * 1.3f, -10, 10);
             float rollRate = Math.Clamp((bankTarget - t.RollDeg) * 0.6f, -5, 5);      // deg/s
             FdRollDeg = Math.Clamp((bankTarget - t.RollDeg) * 0.6f, -15, 15);
@@ -223,7 +236,7 @@ public sealed class Autopilot
     // ================================================================ annunciations (Laminar 737 FMA codes)
 
     public int FmaSpeed => Thrust switch { ThrustMode.Armed => 1, ThrustMode.N1 => 2, ThrustMode.Speed => 3, ThrustMode.Retard => 7, _ => 0 };
-    public int FmaRoll => Lateral == LateralMode.HdgSel ? 1 : 0;
+    public int FmaRoll => Lateral switch { LateralMode.HdgSel => 1, LateralMode.Lnav => 3, _ => 0 };
     public int FmaPitch => Vertical switch
     {
         VerticalMode.VertSpeed => 1, VerticalMode.LvlChg => 2, VerticalMode.AltAcq => 3, VerticalMode.AltHold => 4, _ => 0,

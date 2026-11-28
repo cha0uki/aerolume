@@ -13,7 +13,7 @@ public sealed class EfisState
     public int RangeIndex = 2;                 // 5 10 20 40 80 160 320 640
     public static readonly int[] Ranges = { 5, 10, 20, 40, 80, 160, 320, 640 };
     public bool Fpv, Meters;
-    public readonly HashSet<string> NdOverlays = new();   // WXR STA WPT ARPT DATA POS TERR
+    public readonly HashSet<string> NdOverlays = new() { "ARPT" };   // WXR STA WPT ARPT DATA POS TERR
 
     public void StepBaro(int n)
     {

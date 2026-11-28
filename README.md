@@ -17,7 +17,13 @@ An original flight simulator for iOS, built from scratch in **C# on .NET for iOS
 - Touchdown rating and crash detection.
 
 **737 flight deck**
-- Live PFD, upper EICAS and standby instrument (ported from xpopengc), with FMA, flight director and EFIS baro and minimums.
+- Live PFD, navigation display, upper EICAS and standby instrument, all ported from xpopengc:
+  - The PFD shows the FMA, flight director, and EFIS baro and minimums.
+  - The ND has APP, VOR, MAP and PLAN modes and 5–640 nm ranges, plus WPT, STA and ARPT overlays.
+  - It draws the magenta route, with the active waypoint, ETA and distance.
+- FMS with fictional fixes and a VOR around Aerolume Intl:
+  - Four routes, selected from MENU → Flight plan.
+  - DIRECT TO, waypoint sequencing with turn anticipation, and LNAV.
 - Autopilot and autothrottle:
   - CMD A and CMD B, plus CWS.
   - Lateral: HDG SEL, with HDG HOLD as the default when engaging.

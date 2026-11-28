@@ -150,6 +150,24 @@ public static class CMath
     public static int strlen(CStr s) => s.Length;
     public static int strlen(string s) => s.Length;
     public static int atoi(string s) => int.TryParse(s.Trim(), out var v) ? v : 0;
+    static string CS(object? o) => (o?.ToString() ?? "").TrimEnd('\0');
+    public static int strcmp(object? a, object? b) => Math.Sign(string.CompareOrdinal(CS(a), CS(b)));
+    public static int strncmp(object? a, object? b, int n)
+    {
+        string x = CS(a), y = CS(b);
+        return Math.Sign(string.CompareOrdinal(x.Length > n ? x[..n] : x, y.Length > n ? y[..n] : y));
+    }
+
+    /// <summary>
+    /// xpopengc's lonlat2gnomonic (spherical earth, Zibo simplification cos_c = 1): metres east and
+    /// "minus north" of (lon0, lat0). Computed in double precision.
+    /// </summary>
+    public static void lonlat2gnomonic(float lon, float lat, out float x, out float y, float lon0, float lat0)
+    {
+        const double a = 6378137.0, dtor = 0.0174533;
+        x = (float)(a * Math.Cos(lat * dtor) * Math.Sin((lon - lon0) * dtor));
+        y = (float)(-a * (Math.Cos(lat0 * dtor) * Math.Sin(lat * dtor) - Math.Sin(lat0 * dtor) * Math.Cos(lat * dtor) * Math.Cos((lon - lon0) * dtor)));
+    }
     public static float atof(string s) => float.TryParse(s.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
     public static void printf(string fmt, params object[] args) { }
 
@@ -687,6 +705,8 @@ public abstract class RenderObject
     public static readonly DataSource Data = new();
     protected FontManager m_pFontManager => Fonts;
     protected DataSource m_pDataSource => Data;
+    public static readonly NavDatabase Nav = new();
+    protected NavDatabase m_pNavDatabase => Nav;
     public static float FramesPerSecond = DataRefs.FLT_MISS;   // the gauges hide their FPS counter when missing
     protected float GetFPS() => FramesPerSecond;
 

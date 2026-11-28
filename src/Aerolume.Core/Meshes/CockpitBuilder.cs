@@ -47,10 +47,10 @@ public static class CockpitBuilder
     {
         float cx = eye.X;                                  // captain (negative x)
         yield return (cx - 0.14f, 0.07f, DisplayId.Pfd, false);           // captain PFD
-        yield return (cx + 0.14f, 0.07f, null, false);                    // captain ND (not ported yet: off)
+        yield return (cx + 0.14f, 0.07f, DisplayId.Nd, false);            // captain ND
         yield return (0, 0.07f, DisplayId.Eicas, false);                  // upper DU (engines)
         yield return (0, -0.215f, null, false);                           // lower DU
-        yield return (-cx - 0.14f, 0.07f, null, false);                   // F/O ND
+        yield return (-cx - 0.14f, 0.07f, DisplayId.Nd, false);           // F/O ND
         yield return (-cx + 0.14f, 0.07f, DisplayId.Pfd, false);          // F/O PFD
         yield return (-0.197f, 0.11f, DisplayId.Isfd, true);              // standby (ISFD)
     }

@@ -155,7 +155,7 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     }
     Check(Aerolume.Core.Avionics.OpenGC.CMath.sprintf("%05.1f|%-4d|%3i|%s", 3.14159f, 7, 42, "ok") == "003.1|7   | 42|ok", "sprintf subset");
     var screensMeshes = Aerolume.Core.Meshes.CockpitBuilder.Screens(Aerolume.Core.Meshes.Boeing737Builder.Eye);
-    Check(screensMeshes.Count == 4 && screensMeshes.All(m => m.Display >= 0 && m.Indices.Count == 6), "cockpit has 4 live screen faces");
+    Check(screensMeshes.Count == 6 && screensMeshes.All(m => m.Display >= 0 && m.Indices.Count == 6), "cockpit has 6 live screen faces");
     var fit = Aerolume.Core.Avionics.CockpitDisplayLayout.Fit(402, 447, 284, 532, 1);
     Check(MathF.Abs(fit.w - 284) < 0.01f && MathF.Abs(fit.h - 284) < 0.01f && MathF.Abs(fit.y - 571) < 0.01f, "display aspect fit");
     Check(Aerolume.Core.Avionics.CockpitDisplayLayout.For("screens.jpg").Count == 1, "imported cockpit display layout");
@@ -268,6 +268,56 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
         var px = Aerolume.Core.Avionics.CanvasRaster.Rasterize(cv, w, out int h);
         File.WriteAllBytes(Path.Combine(dir, $"mcp_{id}.png"), Aerolume.Core.Avionics.CanvasRaster.EncodePng(px, w, h));
     }
+}
+
+{
+    Console.WriteLine("=== LNAV (737-800, east circuit)");
+    var sim = new SimSession(AircraftDefinition.B737_800);
+    sim.Model.Controls = new ControlInputs { GearDown = false, FlapIndex = 0, Throttle = 0.6f };
+    sim.Model.PlaceInAir(new Vector3(0, 3000 / Units.FtPerM, -2500), 0, 230, 3, 0, 0.6f);
+    sim.Fms.Load(NavWorld.Routes[0].name, new Vector2(0, -2500));
+    Check(sim.Fms.ActiveWaypoint?.Name == "NORVA", $"route loaded, active {sim.Fms.ActiveWaypoint?.Name}");
+    var ap = sim.Autopilot;
+    ap.AltitudeFt = 5000; ap.SpeedKt = 250;
+    ap.ToggleAtArm(sim); ap.PressLnav(sim); ap.PressLvlChg(sim); ap.ToggleCmdA(sim);
+    Check(ap.Lateral == LateralMode.Lnav && ap.FmaRoll == 3, "LNAV engaged (FMA LNAV)");
+    var seen = new List<string>();
+    float maxXtk = 0;
+    for (float t = 0; t < 900; t += dt)
+    {
+        sim.Update(dt);
+        var w = sim.Fms.ActiveWaypoint?.Name ?? "done";
+        if (seen.Count == 0 || seen[^1] != w) { seen.Add(w); Report("LNAV " + w, sim.Model, t); }
+        if (sim.Fms.HasRoute && t > 60)
+        {
+            var (_, xtk) = sim.Fms.Guidance(new Vector2(sim.Model.Position.X, sim.Model.Position.Z));
+            // measure tracking only on straight segments well before each waypoint
+            if (sim.Fms.DistanceToActiveNm(new Vector2(sim.Model.Position.X, sim.Model.Position.Z)) > 3) maxXtk = MathF.Max(maxXtk, MathF.Abs(xtk));
+        }
+    }
+    Console.WriteLine("  sequence: " + string.Join(" > ", seen));
+    Check(seen.Contains("KESTA") && seen.Contains("LUMOS") && seen.Contains("TIRAN"), "LNAV sequenced NORVA > KESTA > LUMOS > TIRAN");
+    Check(maxXtk < 0.6f * 1852, $"stays on the magenta line (max cross-track {maxXtk / 1852:F2} nm on straight legs)");
+    Check(!sim.Model.Telemetry.Crashed, "no crash on the circuit");
+
+    // ND preview mid-circuit with the route, fixes and stations
+    var sim2 = new SimSession(AircraftDefinition.B737_800);
+    sim2.Model.PlaceInAir(new Vector3(2 * 1852, 5000 / Units.FtPerM, -9 * 1852), 80, 250, 2, 0, 0.6f);
+    sim2.Fms.Load(NavWorld.Routes[0].name, new Vector2(0, 0));
+    sim2.Fms.DirectTo(2, new Vector2(2 * 1852, -9 * 1852));
+    sim2.Efis.NdOverlays.Add("WPT"); sim2.Efis.NdOverlays.Add("STA"); sim2.Efis.RangeIndex = 2;
+    for (int i = 0; i < 30; i++) sim2.Update(dt);
+    var ds = new Aerolume.Core.Avionics.DisplaySet();
+    ds.Update(sim2, dt);
+    var dir = Environment.GetEnvironmentVariable("DISPLAY_PREVIEW_DIR") ?? "display-previews";
+    Directory.CreateDirectory(dir);
+    Check(ds.NdCanvas.Positions.Count > 600, $"ND draws ({ds.NdCanvas.Positions.Count / 3} triangles)");
+    var nd = Aerolume.Core.Avionics.CanvasRaster.Rasterize(ds.NdCanvas, 800, out int ndh);
+    File.WriteAllBytes(Path.Combine(dir, "nd.png"), Aerolume.Core.Avionics.CanvasRaster.EncodePng(nd, 800, ndh));
+    sim2.Efis.NdMode = 3;
+    ds.Update(sim2, dt);
+    nd = Aerolume.Core.Avionics.CanvasRaster.Rasterize(ds.NdCanvas, 800, out ndh);
+    File.WriteAllBytes(Path.Combine(dir, "nd_plan.png"), Aerolume.Core.Avionics.CanvasRaster.EncodePng(nd, 800, ndh));
 }
 
 Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED");

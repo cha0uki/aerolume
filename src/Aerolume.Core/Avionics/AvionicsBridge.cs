@@ -18,10 +18,11 @@ public sealed class AvionicsBridge
         var m = sim.Model;
         var t = m.Telemetry;
         var c = m.Config;
-        RenderObject.Data.AcfType = 2;                     // full 737 path (Laminar / Zibo data set): FMA, FD, EFIS baro
+        RenderObject.Data.AcfType = 3;                     // full 737 path (Zibo data set): FMA, FD, EFIS, ND map controls
         var ap = sim.Autopilot; var ef = sim.Efis;
 
         SetI("sim/cockpit/electrical/avionics_on", 1);
+        PublishNavigation(sim);
         // attitude and heading
         SetF("sim/flightmodel/position/theta", t.PitchDeg);
         SetF("sim/flightmodel/position/phi", t.RollDeg);
@@ -31,7 +32,6 @@ public sealed class AvionicsBridge
         SetF("sim/flightmodel/position/alpha", t.AlphaDeg);
         SetF("sim/flightmodel/position/y_agl", t.RadarAltitudeFt / Units.FtPerM);
         SetF("sim/flightmodel/position/vh_ind_fpm", t.VerticalSpeedFpm);
-        SetF("sim/cockpit2/gauges/indicators/ground_track_mag_pilot", t.HeadingDeg);
         SetF("sim/cockpit2/gauges/indicators/slip_deg", 0);
         // air data (pilot, copilot and standby)
         if (dt > 0) iasTrend += ((t.IasKt - lastIas) / dt - iasTrend) * MathF.Min(1, dt * 1.5f);
@@ -163,7 +163,7 @@ public sealed class AvionicsBridge
         }
         for (int e = 0; e < 2; e++)
         {
-            SetF($"laminar/B738/engine/eng{e + 1}_N1_bug", 92);
+            SetF($"laminar/B738/engine/eng{e + 1}_N1_bug", 0.92f);          // fraction in the Zibo data set
             SetF($"laminar/B738/engine/eng{e + 1}_egt", egt);
             SetF($"laminar/B738/engine/indicators/eng{e + 1}_vib", 0.4f + t.Thrust * 0.6f);
             SetF($"laminar/B738/engine/start_valve{e + 1}", 0);
@@ -188,6 +188,64 @@ public sealed class AvionicsBridge
         SetF("sim/cockpit2/hydraulics/indicators/hydraulic_fluid_ratio_1", 0.98f);
         SetF("sim/cockpit2/hydraulics/indicators/hydraulic_fluid_ratio_2", 0.98f);
     }
+
+    bool navLoaded;
+
+    /// <summary>Position, track, speeds, EFIS map selections and the navigation database for the ND.</summary>
+    void PublishNavigation(SimSession sim)
+    {
+        var m = sim.Model; var t = m.Telemetry; var ef = sim.Efis; var ap = sim.Autopilot;
+        if (!navLoaded)
+        {
+            var db = RenderObject.Nav;
+            db.Clear();
+            foreach (var f in NavWorld.Fixes) if (!f.IsRunway) { var (la, lo) = f.LatLon; db.AddFix(f.Name, la, lo); }
+            foreach (var (id, pos, type, freq) in NavWorld.Navaids) { var (la, lo) = GeoRef.ToLatLon(pos.X, pos.Y); db.AddNavaid(id, la, lo, type, freq); }
+            var (alat, alon) = GeoRef.ToLatLon(0, 0);
+            db.AddAirport(NavWorld.AirportId, alat, alon);
+            navLoaded = true;
+        }
+        var (lat, lon) = GeoRef.ToLatLon(m.Position.X, m.Position.Z);
+        SetF("sim/flightmodel/position/latitude", (float)lat);
+        SetF("sim/flightmodel/position/longitude", (float)lon);
+        SetF("sim/flightmodel/position/elevation", m.Position.Y);
+        var v = m.Velocity;
+        float gs = MathF.Sqrt(v.X * v.X + v.Z * v.Z);
+        float track = gs > 2 ? (MathF.Atan2(v.X, -v.Z) * 180 / MathF.PI + 360) % 360 : t.HeadingDeg;
+        SetF("sim/flightmodel/position/groundspeed", gs);
+        SetF("sim/flightmodel/position/true_airspeed", v.Length());
+        SetF("sim/flightmodel/position/indicated_airspeed", t.IasKt);
+        SetF("sim/flightmodel/misc/h_ind", t.AltitudeFt);
+        SetF("sim/cockpit2/gauges/indicators/ground_track_mag_pilot", track);
+        SetF("sim/cockpit2/gauges/indicators/ground_track_mag_copilot", track);
+        SetF("sim/cockpit2/gauges/indicators/wind_speed_kts", 0);
+        SetF("sim/cockpit2/gauges/indicators/wind_heading_deg_mag", 0);
+        SetF("sim/weather/wind_direction_degt", 0);
+        SetF("sim/cockpit/autopilot/vertical_velocity", ap.VertSpeedFpm);
+        SetF("laminar/B738/autopilot/course_pilot", ap.CourseLDeg);
+        SetF("laminar/B738/autopilot/course_copilot", ap.CourseRDeg);
+        SetI("laminar/B738/nd/hdg_bug_line", 0);
+        foreach (var side in new[] { "capt", "fo" })
+        {
+            SetI($"laminar/B738/EFIS_control/{side}/map_mode_pos", ef.NdMode);
+            SetI($"laminar/B738/EFIS_control/{side}/exp_map", ef.NdCentred ? 0 : 1);
+            SetI($"laminar/B738/EFIS/{side}/map_range", ef.RangeIndex);
+            SetI($"laminar/B738/EFIS_control/{side}/vor1_off_pos", 0);
+            SetI($"laminar/B738/EFIS_control/{side}/vor2_off_pos", 0);
+        }
+        foreach (var pre in new[] { "laminar/B738/EFIS/", "laminar/B738/EFIS/fo/" })
+        {
+            SetI(pre + "EFIS_fix_on", ef.NdOverlays.Contains("WPT") ? 1 : 0);
+            SetI(pre + "EFIS_airport_on", ef.NdOverlays.Contains("ARPT") ? 1 : 0);
+            SetI(pre + "EFIS_vor_on", ef.NdOverlays.Contains("STA") ? 1 : 0);
+        }
+        SetF("laminar/B738/fms/rnp", 1.0f); SetF("laminar/B738/fms/anp", 0.05f);
+        SetI("laminar/B738/pfd/nd_vert_path", 0);
+        SetF("laminar/B738/nd/tc_show", 0); SetF("laminar/B738/nd/td_show", 0);
+        SetI("laminar/B738/pfd/vor1_show", 0); SetI("laminar/B738/pfd/vor2_show", 0);
+        B737NAVRouteLayer.Fms = sim.Fms;
+        B737NAVRouteLayer.ClockHours = (sim.Time switch { TimeOfDay.Dusk => 18.5, TimeOfDay.Night => 22.0, _ => 13.0 }) + sim.Clock / 3600.0;
+    }
 }
 
 /// <summary>The captain's 737 display set plus the MCP readouts and lights, rendered into canvases (gauge millimetres).</summary>
@@ -197,13 +255,14 @@ public sealed class DisplaySet
     public readonly Gauge Pfd = new B737PFD();
     public readonly Gauge Eicas = new B737EICAS();
     public readonly Gauge Isfd = new B737ISFD();
-    public readonly Canvas PfdCanvas = new(), EicasCanvas = new(), IsfdCanvas = new();
+    public readonly Gauge Nd = new B737NAV();
+    public readonly Canvas PfdCanvas = new(), EicasCanvas = new(), IsfdCanvas = new(), NdCanvas = new();
     readonly Canvas[] canvases = new Canvas[(int)DisplayId.Count];
 
     public DisplaySet()
     {
         for (int i = 0; i < canvases.Length; i++) canvases[i] = new Canvas();
-        canvases[(int)DisplayId.Pfd] = PfdCanvas; canvases[(int)DisplayId.Eicas] = EicasCanvas; canvases[(int)DisplayId.Isfd] = IsfdCanvas;
+        canvases[(int)DisplayId.Pfd] = PfdCanvas; canvases[(int)DisplayId.Eicas] = EicasCanvas; canvases[(int)DisplayId.Isfd] = IsfdCanvas; canvases[(int)DisplayId.Nd] = NdCanvas;
     }
 
     public Canvas this[DisplayId id] => canvases[(int)id];
@@ -214,6 +273,7 @@ public sealed class DisplaySet
         Pfd.RenderInto(PfdCanvas);
         Eicas.RenderInto(EicasCanvas);
         Isfd.RenderInto(IsfdCanvas);
+        Nd.RenderInto(NdCanvas);
         var ap = sim.Autopilot;
         Text(DisplayId.McpCrsL, 62, 25, $"{Deg(ap.CourseLDeg):000}");
         Text(DisplayId.McpIas, 114, 25, $"{ap.SpeedKt:0}");
@@ -226,6 +286,7 @@ public sealed class DisplaySet
         Light(DisplayId.LtSpeed, ap.Thrust == ThrustMode.Speed);
         Light(DisplayId.LtLvlChg, ap.Vertical == VerticalMode.LvlChg);
         Light(DisplayId.LtHdgSel, ap.Lateral == LateralMode.HdgSel);
+        Light(DisplayId.LtLnav, ap.Lateral == LateralMode.Lnav);
         Light(DisplayId.LtAltHld, ap.Vertical == VerticalMode.AltHold);
         Light(DisplayId.LtVs, ap.Vertical == VerticalMode.VertSpeed);
         Light(DisplayId.LtCmdA, ap.CmdA); Light(DisplayId.LtCmdB, ap.CmdB);

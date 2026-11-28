@@ -139,7 +139,7 @@ public static class PanelControls
         Knob("mcp.hdg", "HEADING", 401, 66, 22, (s, d) => { s.Autopilot.StepHeading(d); return $"HDG {s.Autopilot.HeadingDeg:000}"; });
         Btn("mcp.bank", "BANK LIMIT", 368, 40, 434, 49, (s, _) => { s.Autopilot.BankLimitDeg = s.Autopilot.BankLimitDeg >= 30 ? 10 : s.Autopilot.BankLimitDeg + 5; return $"BANK LIMIT {s.Autopilot.BankLimitDeg}°"; });
         Btn("mcp.hdgSel", "HDG SEL", 380, 86, 427, 120, (s, _) => { s.Autopilot.PressHdgSel(); return s.Autopilot.Lateral == LateralMode.HdgSel ? "HDG SEL" : "HDG SEL off"; });
-        Btn("mcp.lnav", "LNAV", 455, 6, 492, 38);
+        Btn("mcp.lnav", "LNAV", 455, 6, 492, 38, (s, _) => { s.Autopilot.PressLnav(s); return s.Autopilot.Lateral == LateralMode.Lnav ? $"LNAV → {s.Fms.ActiveWaypoint?.Name}" : "LNAV off"; });
         Btn("mcp.vorLoc", "VOR LOC", 455, 46, 492, 78);
         Btn("mcp.app", "APP", 455, 86, 492, 120);
         Knob("mcp.alt", "ALTITUDE", 574, 64, 24, (s, d) => { s.Autopilot.StepAltitude(d); return $"ALT {s.Autopilot.AltitudeFt:0}"; });

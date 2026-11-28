@@ -111,6 +111,12 @@ sealed class GameViewController : UIViewController
         if (Arg("-dist") is { } d) sim.OrbitDistance = float.Parse(d, System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("-lookyaw") is { } ly) sim.LookYaw = float.Parse(ly, System.Globalization.CultureInfo.InvariantCulture);
         if (Arg("-lookpitch") is { } lp) sim.LookPitch = float.Parse(lp, System.Globalization.CultureInfo.InvariantCulture);
+        if (Arg("-route") is { } rt && int.TryParse(rt, out int ri) && ri >= 0 && ri < NavWorld.Routes.Length)
+        {
+            sim.Fms.Load(NavWorld.Routes[ri].name, new Vector2(sim.Model.Position.X, sim.Model.Position.Z));
+            if (scenario == "approach") sim.Fms.DirectTo(sim.Fms.Legs.FindIndex(w => w.Name == "RW36"), new Vector2(sim.Model.Position.X, sim.Model.Position.Z));
+            sim.Efis.NdOverlays.Add("WPT");
+        }
         if (Arg("-joystick") != null) inputMode = InputMode.Joystick;
     }
 
@@ -302,6 +308,7 @@ sealed class GameViewController : UIViewController
     void ShowMenu()
     {
         var a = UIAlertController.Create("Aerolume", $"{sim.Aircraft.DisplayName} · runway 36/18", UIAlertControllerStyle.ActionSheet);
+        a.AddAction(UIAlertAction.Create(sim.Fms.HasRoute ? $"Flight plan: {sim.Fms.RouteName} → {sim.Fms.ActiveWaypoint!.Name}" : "Flight plan…", UIAlertActionStyle.Default, _ => ShowFlightPlan()));
         a.AddAction(UIAlertAction.Create("Restart on runway 36", UIAlertActionStyle.Default, _ => { sim.ResetOnRunway(); SyncSliders(); }));
         a.AddAction(UIAlertAction.Create("Restart on 4 nm final", UIAlertActionStyle.Default, _ => { sim.ResetOnApproach(); SyncSliders(); }));
         foreach (var tod in new[] { TimeOfDay.Day, TimeOfDay.Dusk, TimeOfDay.Night })
@@ -323,6 +330,39 @@ sealed class GameViewController : UIViewController
                 renderer.SetCockpit(null);
                 try { Directory.Delete(ImportedContent.CockpitDir, true); } catch { }
             }));
+        a.AddAction(UIAlertAction.Create("Close", UIAlertActionStyle.Cancel, null));
+        Present(a, menuBtn);
+    }
+
+    /// <summary>FMS route selection and DIRECT TO; the route shows on the ND and LNAV (MCP) flies it.</summary>
+    void ShowFlightPlan()
+    {
+        var pos = new Vector2(sim.Model.Position.X, sim.Model.Position.Z);
+        var a = UIAlertController.Create("Flight plan",
+            sim.Fms.HasRoute ? $"{sim.Fms.RouteName}\nActive: {sim.Fms.ActiveWaypoint!.Name}, {sim.Fms.DistanceToActiveNm(pos):0.0} NM\nPress LNAV on the MCP to fly it."
+                             : "Pick a route. It appears on the navigation display; press LNAV on the MCP to fly it.",
+            UIAlertControllerStyle.ActionSheet);
+        foreach (var (name, legs) in NavWorld.Routes)
+            a.AddAction(UIAlertAction.Create($"{(sim.Fms.RouteName == name ? "✓ " : "")}{name}  ({string.Join(" ", legs)})", UIAlertActionStyle.Default, _ =>
+            {
+                sim.Fms.Load(name, pos);
+                ShowToast($"Route loaded · next {sim.Fms.ActiveWaypoint?.Name}");
+            }));
+        if (sim.Fms.Legs.Count > 0)
+            a.AddAction(UIAlertAction.Create("Direct to…", UIAlertActionStyle.Default, _ =>
+            {
+                var d = UIAlertController.Create("Direct to", null, UIAlertControllerStyle.ActionSheet);
+                for (int i = 0; i < sim.Fms.Legs.Count; i++)
+                {
+                    int idx = i; var w = sim.Fms.Legs[i];
+                    d.AddAction(UIAlertAction.Create($"{(idx == sim.Fms.Active ? "→ " : "")}{w.Name}  {Vector2.Distance(pos, w.Pos) / NavWorld.Nm:0.0} NM", UIAlertActionStyle.Default,
+                        _ => sim.Fms.DirectTo(idx, new Vector2(sim.Model.Position.X, sim.Model.Position.Z))));
+                }
+                d.AddAction(UIAlertAction.Create("Cancel", UIAlertActionStyle.Cancel, null));
+                Present(d, menuBtn);
+            }));
+        if (sim.Fms.Legs.Count > 0)
+            a.AddAction(UIAlertAction.Create("Clear route", UIAlertActionStyle.Destructive, _ => sim.Fms.Clear()));
         a.AddAction(UIAlertAction.Create("Close", UIAlertActionStyle.Cancel, null));
         Present(a, menuBtn);
     }
@@ -489,7 +529,11 @@ sealed class GameViewController : UIViewController
     float dragAccum;
     readonly UIImpactFeedbackGenerator haptic = new(UIImpactFeedbackStyle.Light);
 
-    void HookSim() => sim.Autopilot.Announce += msg => { if (!string.IsNullOrEmpty(msg)) ShowToast(msg); };
+    void HookSim()
+    {
+        sim.Autopilot.Announce += msg => { if (!string.IsNullOrEmpty(msg)) ShowToast(msg); };
+        sim.Fms.Announce += msg => ShowToast(msg);
+    }
 
     /// <summary>The imported-cockpit control under a screen point, if any (cockpit camera only).</summary>
     (PanelControl control, Vector2 local)? PickControl(CGPoint p)

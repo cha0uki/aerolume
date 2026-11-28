@@ -5,11 +5,11 @@ namespace Aerolume.Core.Avionics;
 
 public enum DisplayId
 {
-    Pfd = 0, Eicas = 1, Isfd = 2,
+    Pfd = 0, Eicas = 1, Isfd = 2, Nd = 3,
     // MCP readout windows
     McpCrsL, McpIas, McpHdg, McpAlt, McpVs, McpCrsR,
     // MCP button lights
-    LtAtArm, LtN1, LtSpeed, LtLvlChg, LtHdgSel, LtAltHld, LtVs, LtCmdA, LtCmdB, LtCwsA, LtCwsB,
+    LtAtArm, LtN1, LtSpeed, LtLvlChg, LtHdgSel, LtAltHld, LtVs, LtCmdA, LtCmdB, LtCwsA, LtCwsB, LtLnav,
     Count,
 }
 
@@ -24,8 +24,8 @@ public static class CockpitDisplayLayout
 {
     static readonly Dictionary<string, DisplayRegion[]> known = new(StringComparer.OrdinalIgnoreCase)
     {
-        // 1024 × 512: captain PFD on the left half (inside the blue bezel); the ND on the right stays painted.
-        ["screens.jpg"] = new[] { Px(DisplayId.Pfd, 7, 11, 497, 510, 1024, 512) },
+        // 1024 × 512: PFD on the left half and ND on the right half (inside the blue bezels).
+        ["screens.jpg"] = new[] { Px(DisplayId.Pfd, 7, 11, 497, 510, 1024, 512), Px(DisplayId.Nd, 529, 11, 1015, 510, 1024, 512) },
         // 1024 × 1024 main panel: upper EICAS and the standby instrument.
         // 1024 × 128 mode control panel: live readouts in the windows, lights on the mode buttons
         ["Autopilot.png"] = new[]
@@ -37,6 +37,7 @@ public static class CockpitDisplayLayout
             Lt(DisplayId.LtHdgSel, 384, 423), Lt(DisplayId.LtAltHld, 557, 593), Lt(DisplayId.LtVs, 611, 651),
             Lt(DisplayId.LtCmdA, 798, 835, 19), Lt(DisplayId.LtCmdB, 853, 891, 19), Lt(DisplayId.LtCwsA, 798, 835, 58), Lt(DisplayId.LtCwsB, 853, 891, 58),
             Px(DisplayId.LtAtArm, 130, 22, 150, 26, 1024, 128) with { Overlay = true },
+            Lt(DisplayId.LtLnav, 458, 489, 9),
         },
         ["MainPanels.jpg"] = new[]
         {
