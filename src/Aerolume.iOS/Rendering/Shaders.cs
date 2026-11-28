@@ -33,7 +33,7 @@ struct Object {
     float4 tint;
     float4 emissive;      // w = self-lit texture strength (cockpit displays)
     float4 material;      // x specular, y gloss (0..1), z use texture, w receive shadow
-    float4 extra;         // x wing flex (m at tip), y wing root |x|, z wing tip |x|, w surface kind (1 = terrain)
+    float4 extra;         // x wing flex (m at tip), y wing root |x|, z wing tip |x|, w surface kind (1 = terrain, 2 = cockpit interior)
 };
 
 struct VIn {
@@ -182,7 +182,10 @@ fragment float4 fs_lit(VOut in [[stage_in]],
 
     float4 base = in.color;
     base.rgb *= base.rgb;                              // authored colours are roughly sRGB
-    if (o.material.z > 0.5) base.rgb *= tex.sample(s, in.uv).rgb;
+    float4 texel = o.material.z > 0.5 ? tex.sample(s, in.uv) : float4(1.0);
+    if (o.material.z > 0.5) base.rgb *= texel.rgb;
+    bool interior = o.extra.w > 1.5;                   // cockpit: not lit by exterior lights or sky reflections
+    if (o.emissive.w > 0.0) base.rgb *= 1.0 - 0.94 * texel.a;   // display glass: dark, it emits its own light
 
     // Terrain: large-scale variation so the detail texture never visibly repeats
     if (o.extra.w > 0.5) {
@@ -215,10 +218,10 @@ fragment float4 fs_lit(VOut in [[stage_in]],
     float3 R = reflect(-V, N);
     float3 env = skyColor(R, f, false) * (1.0 - rough * 0.85);
     float Fe = F_Schlick(nv, 0.04);
-    color += env * Fe * specW * mix(1.0, 0.35, rough) * mix(1.0, 0.6, 1.0 - sh) * 1.4;
+    color += env * Fe * specW * mix(1.0, 0.35, rough) * mix(1.0, 0.6, 1.0 - sh) * (interior ? 0.2 : 1.4);
 
     // Local spot lights (landing/taxi lights, apron floods)
-    int count = int(f.params.w);
+    int count = interior ? 0 : int(f.params.w);
     for (int i = 0; i < count; i++) {
         float3 d = f.spotPos[i].xyz - in.world;
         float dist = length(d);
@@ -235,7 +238,7 @@ fragment float4 fs_lit(VOut in [[stage_in]],
 
     color += o.emissive.rgb;
     // Self-lit display texels (alpha marks the live display area)
-    if (o.emissive.w > 0.0) { float4 t = tex.sample(s, in.uv); color += t.rgb * t.a * o.emissive.w; }
+    if (o.emissive.w > 0.0) color += texel.rgb * texel.a * o.emissive.w;
     color = applyFog(color, in.world, f);
     color = grade(aces(color * f.params.y));
     return float4(color, 1.0);

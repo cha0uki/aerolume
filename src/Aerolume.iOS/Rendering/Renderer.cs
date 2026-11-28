@@ -304,12 +304,12 @@ sealed class Renderer : MTKViewDelegate
                 var a = sim.Aircraft;
                 var cockpitM = Matrix4x4.CreateTranslation(-a.CockpitModelEye) * Matrix4x4.CreateScale(a.CockpitModelScale)
                                * Matrix4x4.CreateTranslation(a.CockpitEye) * aircraftM;
-                foreach (var m in importedCockpit.Meshes) DrawMesh(enc, m, cockpitM, false);
+                foreach (var m in importedCockpit.Meshes) DrawMesh(enc, m, cockpitM, false, interior: true);
             }
             else
             {
-                DrawMesh(enc, cockpit, aircraftM, false);
-                foreach (var s in screens) DrawMesh(enc, s, aircraftM, false);
+                DrawMesh(enc, cockpit, aircraftM, false, interior: true);
+                foreach (var s in screens) DrawMesh(enc, s, aircraftM, false, interior: true);
             }
         }
 
@@ -341,7 +341,7 @@ sealed class Renderer : MTKViewDelegate
         cb.Commit();
     }
 
-    unsafe void DrawMesh(IMTLRenderCommandEncoder enc, GpuMesh mesh, Matrix4x4 model, bool receiveShadow, float flex = 0)
+    unsafe void DrawMesh(IMTLRenderCommandEncoder enc, GpuMesh mesh, Matrix4x4 model, bool receiveShadow, float flex = 0, bool interior = false)
     {
         var src = mesh.Source;
         var ou = new ObjectUniforms
@@ -350,7 +350,7 @@ sealed class Renderer : MTKViewDelegate
             Tint = Vector4.One,
             Emissive = new Vector4(src.Emissive, mesh.SelfLit * selfLitGain),
             Material = new Vector4(src.Specular, Math.Clamp(MathF.Log2(MathF.Max(src.Shininess, 1)) / 7f, 0, 0.95f), src.Texture == TextureId.None && mesh.Texture == null ? 0 : 1, receiveShadow ? 1 : 0),
-            Extra = new Vector4(flex, plane.WingRootX, plane.WingTipX, src.Name == "terrain" ? 1 : 0),
+            Extra = new Vector4(flex, plane.WingRootX, plane.WingTipX, interior ? 2 : src.Name == "terrain" ? 1 : 0),
         };
         enc.SetVertexBytes((IntPtr)(&ou), (nuint)sizeof(ObjectUniforms), 2);
         enc.SetFragmentBytes((IntPtr)(&ou), (nuint)sizeof(ObjectUniforms), 2);
