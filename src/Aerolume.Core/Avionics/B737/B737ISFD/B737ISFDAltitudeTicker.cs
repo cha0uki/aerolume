@@ -1,0 +1,307 @@
+// Ported to C# for Aerolume from xpopengc (part of xpcockpit, https://github.com/retostockli/xpcockpit).
+// The original copyright notice and licence are reproduced below; the port is GPL-3.0-or-later.
+// SPDX-License-Identifier: GPL-3.0-or-later
+/*=========================================================================
+
+  OpenGC - The Open Source Glass Cockpit Project
+  Please see our web site at http://www.opengc.org
+
+  Copyright (C) 2021 by:
+  Reto Stockli
+  
+  This program is free software; you can redistribute it and/or
+  modify it under the terms of the GNU General Public License as
+  published by the Free Software Foundation; either version 2 of the
+  License, or (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful, but
+  WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+  General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program; if not, write to the Free Software
+  Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
+
+  =========================================================================*/
+#pragma warning disable CS0162, CS0168, CS0219, CS0414, CS0649, CS0169, CS8618, CS8625, CS8600, CS8602, CS8604, IDE0059
+using Aerolume.Core.Avionics.OpenGC;
+using static Aerolume.Core.Avionics.OpenGC.GL;
+using static Aerolume.Core.Avionics.OpenGC.CMath;
+using static Aerolume.Core.Avionics.OpenGC.DataRefs;
+using static Aerolume.Core.Avionics.OpenGC.OgcUtil;
+
+namespace Aerolume.Core.Avionics.B737;
+
+public class B737ISFDAltitudeTicker : GaugeComponent
+{
+
+    public B737ISFDAltitudeTicker()
+    {
+    printf("B737ISFDAltitudeTicker constructed\n");
+
+    m_Font = m_pFontManager.LoadDefaultFont();
+
+    m_PhysicalPosition.x = 0;
+    m_PhysicalPosition.y = 0;
+
+    m_PhysicalSize.x = 26;
+    m_PhysicalSize.y = 13;
+
+    m_Scale.x = 1.0f;
+    m_Scale.y = 1.0f;
+  }
+
+    public override void Render()
+    {
+    // Call base class to setup viewport and projection
+    base.Render();
+    
+    int acf_type = m_pDataSource.GetAcfType();
+ 
+    // y position of the text (for easy changes)
+    float bigFontHeight = 7.0f;
+    float littleFontHeight = 5.5f;
+    float texty = m_PhysicalSize.y / 2 - bigFontHeight / 2;
+    float lineWidth = 3.0f;
+
+    // Draw black background
+    glColor3ub(COLOR_BLACK);
+    glRectd(0.0f,0.0f,m_PhysicalSize.x,m_PhysicalSize.y);
+    glEnd();
+
+    // White border around background
+    glLineWidth(lineWidth);
+    glColor3ub(COLOR_WHITE);
+    glBegin(GL_LINE_LOOP);
+    glVertex2f(0.3f,0.3f);
+    glVertex2f(m_PhysicalSize.x-0.3f,0.3f);
+    glVertex2f(m_PhysicalSize.x-0.3f,m_PhysicalSize.y-0.3f);
+    glVertex2f(0.3f,m_PhysicalSize.y-0.3f);
+    glEnd();
+
+    // Get the barometric altitude (feet)
+    FltPtr pressure_altitude = null!;
+    if ((acf_type == 2) || (acf_type == 3)) {
+      pressure_altitude = link_dataref_flt("laminar/B738/gauges/standby_altitude_ft",0);
+    } else {
+      pressure_altitude = link_dataref_flt("sim/cockpit2/gauges/indicators/altitude_ft_stby",0);
+    }
+      
+    if (pressure_altitude.V != FLT_MISS) {
+
+      float vtrans;
+      
+      string buffer = "";
+      memset(buffer,0,sizeof(buffer));
+
+      int alt = (int) pressure_altitude.V;
+      bool negative = (alt < 0);
+
+      // last two digitis (10s and 1s) of altitude
+      int alt100 = abs(alt)%100;
+      //int alt100 = alt%100;
+      
+
+      m_pFontManager.SetSize(m_Font, 6.0f, bigFontHeight);
+
+      // Draw text in white
+      glColor3ub(COLOR_WHITE);
+
+      // 100000's: Space Shuttle: don't draw for now
+      if(abs(alt) >= 100000)
+	{
+	  /*
+	  buffer = sprintf( "%i", abs(alt)/10000);
+	  m_pFontManager.Print(5.0f, texty, buffer, m_Font);
+	  */
+	  alt = alt-100000*(int)(alt/100000);
+	}
+      // 10000's
+      if(abs(alt) >= 10000)
+	{
+	  int tenthousand = abs(alt)/10000;
+	  int tenthousandup = (tenthousand+1)%10;
+	  int tenthousanddown = (tenthousand-1+10)%10;
+	  
+	  // Figure out the Altitude vertical translation factor for the tenthousands place
+	  // based on 10s and 1s position in the 80-100 range if we are below a 1000s switch
+	  if ((abs(alt)%10000) > 9900) {
+	    vtrans = -max((float)(alt100) - 80.0f,0.0f)/20.0f * 2.0f * bigFontHeight;
+	  } else {
+	    vtrans = 0.0f;
+	  }
+	  
+	  buffer = sprintf( "%i", tenthousand);
+	  m_pFontManager.Print(3.0f, texty + vtrans, &buffer[0], m_Font);
+	  
+	  buffer = sprintf( "%i", tenthousandup);
+	  m_pFontManager.Print(3.0f, texty + vtrans + bigFontHeight + bigFontHeight, &buffer[0], m_Font);
+	  
+	  buffer = sprintf( "%i", tenthousanddown);
+	  m_pFontManager.Print(3.0f, texty + vtrans - bigFontHeight - bigFontHeight, &buffer[0], m_Font);
+
+	  
+	}
+      else // draw a green square if positive or - if negative
+	{
+	  if (negative) {
+	    buffer = sprintf( "-");
+	    m_pFontManager.Print(5.0f, texty + bigFontHeight/10.0f, &buffer[0], m_Font);
+	  } else {
+	    glColor3ub(COLOR_GREEN);
+	    glPolygonMode (GL_FRONT_AND_BACK, GL_FILL);
+	    glBegin(GL_POLYGON);
+	    glVertex2f(2.0f,texty);
+	    glVertex2f(2.0f,texty + bigFontHeight);
+	    glVertex2f(6.0f,texty + bigFontHeight);
+	    glVertex2f(6.0f,texty);
+	    glVertex2f(2.0f,texty);
+	    glEnd();
+	  }
+	}
+  
+      glColor3ub(COLOR_WHITE);
+      // 1000's
+      alt = alt-10000*(int)(alt/10000);
+      int thousand = abs(alt)/1000;
+      int thousandup;
+      int thousanddown;
+      if (negative) {
+	thousandup = (thousand-1+10)%10;
+	thousanddown = (thousand+1)%10;
+      } else {
+	thousandup = (thousand+1)%10;
+	thousanddown = (thousand-1+10)%10;
+      }
+      
+      // Figure out the Altitude vertical translation factor for the thousands place
+      // based on 10s and 1s position in the 80-100 range if we are below a 1000s switch
+      if ((abs(alt)-1000*(int)(abs(alt)/1000)) > 900) {
+	vtrans = -max((float)(alt100) - 80.0f,0.0f)/20.0f * 2.0f * bigFontHeight;
+      } else {
+	vtrans = 0.0f;
+      }
+
+      if (negative) vtrans = -vtrans;
+      
+      buffer = sprintf( "%i", thousand);
+      m_pFontManager.Print(7.5f, texty + vtrans, &buffer[0], m_Font);
+
+      buffer = sprintf( "%i", thousandup);
+      m_pFontManager.Print(7.5f, texty + vtrans + bigFontHeight + bigFontHeight, &buffer[0], m_Font);
+
+      buffer = sprintf( "%i", thousanddown);
+      m_pFontManager.Print(7.5f, texty + vtrans - bigFontHeight - bigFontHeight, &buffer[0], m_Font);
+
+      // The 100's, 10's, and 1's are drawn in a smaller size
+      m_pFontManager.SetSize(m_Font, 5.0f, littleFontHeight);
+      texty = m_PhysicalSize.y / 2 - littleFontHeight / 2;
+  
+      // 100's      
+      alt = alt-1000*(int)(alt/1000);
+      int hundred = abs(alt)/100;
+
+      int hundredup;
+      int hundreddown;
+      if (negative) {
+	hundredup = (hundred-1+10)%10;\
+	hundreddown = (hundred+1)%10;
+      } else {
+	hundredup = (hundred+1)%10;
+	hundreddown = (hundred-1+10)%10;
+      }
+      // Figure out the Altitude vertical translation factor for the hundreds place
+      // based on 10s and 1s position in the 80-100 range
+      vtrans = -max((float) (alt100)  - 80.0f,0.0f)/20.0f * 2.0f * littleFontHeight;
+
+      if (negative) vtrans = -vtrans;
+      
+      buffer = sprintf( "%i", hundred);
+      m_pFontManager.Print(13.0f, texty + vtrans, &buffer[0], m_Font);
+
+      buffer = sprintf( "%i", hundredup);
+      m_pFontManager.Print(13.0f, texty + vtrans + littleFontHeight + littleFontHeight, &buffer[0], m_Font);
+
+      buffer = sprintf( "%i", hundreddown);
+      m_pFontManager.Print(13.0f, texty + vtrans - littleFontHeight - littleFontHeight, &buffer[0], m_Font);
+
+      // The 10's and 1's position (which is always 0) scroll based on altitude
+      // We use three digits for the tens position, high, middle, and low
+      // Note that the tens digit is always a multiple of 2      
+      alt = alt100;
+      int middle_ten = abs(alt) / 10;
+
+      bool roundupnine = false;
+  
+      switch(middle_ten)
+	{
+	case 1:
+	  middle_ten = 2;
+	  break;
+	case 3:
+	  middle_ten = 4;
+	  break;
+	case 5:
+	  middle_ten = 6;
+	  break;
+	case 7:
+	  middle_ten = 8;
+	  break;
+	case 9:
+	  middle_ten = 0;
+	  roundupnine = true;
+	  break;
+	}
+
+      // Figure out the translation for the tens and ones position
+      float vertTranslation;
+
+      if(middle_ten!=0)
+	vertTranslation = (middle_ten*10 - (float)abs(alt))/20*littleFontHeight;
+      else
+	{
+	  if(roundupnine==true)
+	    vertTranslation = (100 - (float)abs(alt))/20*littleFontHeight;
+	  else
+	    vertTranslation = (0 - (float)abs(alt))/20*littleFontHeight;
+	}
+
+      if (negative) vertTranslation = -vertTranslation;
+      
+      glTranslated(0, vertTranslation, 0);
+
+      // Now figure out the digits above and below
+      int top_ten;
+      int bottom_ten;
+
+      if ((abs(pressure_altitude.V) < 20.f) && (middle_ten == 0)) {
+	  top_ten = 2;
+	  bottom_ten = 2;
+      } else {
+	if (negative) {
+	  top_ten = (middle_ten - 2 + 10)%10;
+	  bottom_ten = (middle_ten+2)%10;
+	} else {
+	  top_ten = (middle_ten+2)%10;
+	  bottom_ten = (middle_ten - 2 + 10)%10;
+	}
+      }
+     
+      // Display all of the digits
+      buffer = sprintf( "%i", top_ten);
+      m_pFontManager.Print(17.0f, texty + littleFontHeight + littleFontHeight/10, &buffer[0], m_Font);
+      m_pFontManager.Print(21.0f, texty + littleFontHeight + littleFontHeight/10, "0", m_Font);
+
+      buffer = sprintf( "%i", middle_ten);
+      m_pFontManager.Print(17.0f, texty, &buffer[0], m_Font);
+      m_pFontManager.Print(21.0f, texty, "0", m_Font);
+
+      buffer = sprintf( "%i", bottom_ten);
+      m_pFontManager.Print(17.0f, texty + -1*littleFontHeight - littleFontHeight/10, &buffer[0], m_Font);
+      m_pFontManager.Print(21.0f, texty + -1*littleFontHeight - littleFontHeight/10, "0", m_Font);
+
+    }
+  }
+
+}

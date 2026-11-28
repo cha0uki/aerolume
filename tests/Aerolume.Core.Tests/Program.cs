@@ -138,5 +138,23 @@ foreach (var law in new[] { ControlLaw.Direct, ControlLaw.Assisted })
     Check(MathF.Abs(v[0].Color.X - 0.5f) < 1e-3f, "glTF: base colour stored for the shader's sRGB convention");
 }
 
+{
+    Console.WriteLine("=== 737 displays (ported xpopengc)");
+    var outDir = Environment.GetEnvironmentVariable("DISPLAY_PREVIEW_DIR") ?? "display-previews";
+    Directory.CreateDirectory(outDir);
+    var sim = new SimSession(AircraftDefinition.B737_800);
+    sim.ResetOnApproach(3);
+    for (int i = 0; i < 120; i++) sim.Update(1f / 60);
+    var displays = new Aerolume.Core.Avionics.DisplaySet();
+    displays.Update(sim, 1f / 60);
+    foreach (var (name, canvas) in new[] { ("pfd", displays.PfdCanvas), ("eicas", displays.EicasCanvas), ("isfd", displays.IsfdCanvas) })
+    {
+        Check(canvas.Positions.Count > 300, $"{name}: {canvas.Positions.Count / 3} triangles");
+        var rgba = Aerolume.Core.Avionics.CanvasRaster.Rasterize(canvas, 800, out int h);
+        File.WriteAllBytes(Path.Combine(outDir, name + ".png"), Aerolume.Core.Avionics.CanvasRaster.EncodePng(rgba, 800, h));
+    }
+    Check(Aerolume.Core.Avionics.OpenGC.CMath.sprintf("%05.1f|%-4d|%3i|%s", 3.14159f, 7, 42, "ok") == "003.1|7   | 42|ok", "sprintf subset");
+}
+
 Console.WriteLine(failures == 0 ? "ALL CHECKS PASSED" : $"{failures} CHECK(S) FAILED");
 return failures == 0 ? 0 : 1;

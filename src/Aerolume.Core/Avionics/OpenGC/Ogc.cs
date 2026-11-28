@@ -1,0 +1,630 @@
+// Aerolume - OpenGC compatibility layer
+// Copyright (C) 2026 Aerolume contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// A small C# re-implementation of the parts of OpenGL immediate mode, the OpenGC font manager,
+// circle evaluator and xpcockpit dataref API that the xpopengc Boeing 737 gauges use, so those
+// gauges (GPL, (C) Damion Shelton, Reto Stockli and contributors) can be ported nearly line by line.
+// Geometry is emitted as coloured triangles in gauge millimetres; the platform layer rasterises them.
+
+using System.Globalization;
+using System.Numerics;
+using System.Text;
+
+namespace Aerolume.Core.Avionics.OpenGC;
+
+public sealed class OrderedPair
+{
+    public float x, y;
+    public OrderedPair() { }
+    public OrderedPair(float x, float y) { this.x = x; this.y = y; }
+}
+
+public readonly record struct Rgb(byte R, byte G, byte B);
+
+// ------------------------------------------------------------------ datarefs
+
+/// <summary>Pointer-like float dataref (scalar or array). <c>.V</c> is element 0, the indexer reads others.</summary>
+public sealed class FltPtr
+{
+    public float[] A;
+    public FltPtr(int n) { A = new float[Math.Max(n, 1)]; Array.Fill(A, DataRefs.FLT_MISS); }
+    public float V { get => A[0]; set => A[0] = value; }
+    public float this[int i] { get => (uint)i < A.Length ? A[i] : DataRefs.FLT_MISS; set { if ((uint)i < A.Length) A[i] = value; } }
+}
+
+public sealed class IntP
+{
+    public int[] A;
+    public IntP(int n) { A = new int[Math.Max(n, 1)]; Array.Fill(A, DataRefs.INT_MISS); }
+    public int V { get => A[0]; set => A[0] = value; }
+    public int this[int i] { get => (uint)i < A.Length ? A[i] : DataRefs.INT_MISS; set { if ((uint)i < A.Length) A[i] = value; } }
+}
+
+public sealed class BytePtr
+{
+    public byte[] A;
+    public BytePtr(int n) { A = new byte[Math.Max(n, 1)]; }
+    public byte V { get => A[0]; set => A[0] = value; }
+    public byte this[int i] { get => (uint)i < A.Length ? A[i] : (byte)0; set { if ((uint)i < A.Length) A[i] = value; } }
+}
+
+/// <summary>Global dataref store shared by gauges (written by the simulation bridge each frame).</summary>
+public static class DataRefs
+{
+    public const int INT_MISS = -2_000_000_000;
+    public const float FLT_MISS = -2_000_000_000.0f;
+    static readonly Dictionary<string, object> map = new();
+
+    static T Get<T>(string name, Func<T> make) where T : class
+    {
+        if (map.TryGetValue(name, out var o) && o is T t) return t;
+        var n = make(); map[name] = n; return n;
+    }
+
+    public static FltPtr link_dataref_flt(string name, int precision) => Get(name, () => new FltPtr(1));
+    public static FltPtr link_dataref_flt_arr(string name, int n, int index, int precision) => Get(name, () => new FltPtr(n));
+    public static IntP link_dataref_int(string name) => Get(name, () => new IntP(1));
+    public static IntP link_dataref_int_arr(string name, int n, int index) => Get(name, () => new IntP(n));
+    public static BytePtr link_dataref_byte_arr(string name, int n, int index) => Get(name, () => new BytePtr(n));
+    public static FltPtr link_dataref_dbl(string name, int precision) => link_dataref_flt(name, precision);
+
+    public static void SetF(string name, float v) => link_dataref_flt(name, 0).V = v;
+    public static void SetFArr(string name, int i, float v, int n = 16) => link_dataref_flt_arr(name, n, -1, 0)[i] = v;
+    public static void SetI(string name, int v) => link_dataref_int(name).V = v;
+    public static void SetIArr(string name, int i, int v, int n = 8) => link_dataref_int_arr(name, n, -1)[i] = v;
+    public static void Clear() => map.Clear();
+}
+
+// ------------------------------------------------------------------ C runtime helpers
+
+public static class CMath
+{
+    public const float M_PI = MathF.PI;
+    public static float sin(float x) => MathF.Sin(x);
+    public static float cos(float x) => MathF.Cos(x);
+    public static float tan(float x) => MathF.Tan(x);
+    public static float asin(float x) => MathF.Asin(x);
+    public static float acos(float x) => MathF.Acos(x);
+    public static float atan(float x) => MathF.Atan(x);
+    public static float atan2(float y, float x) => MathF.Atan2(y, x);
+    public static float sqrt(float x) => MathF.Sqrt(x);
+    public static float pow(float x, float y) => MathF.Pow(x, y);
+    public static float fabs(float x) => MathF.Abs(x);
+    public static float fabsf(float x) => MathF.Abs(x);
+    public static float fmod(float x, float y) => x % y;
+    public static float floor(float x) => MathF.Floor(x);
+    public static float ceil(float x) => MathF.Ceiling(x);
+    public static float round(float x) => MathF.Round(x, MidpointRounding.AwayFromZero);
+    public static float roundf(float x) => round(x);
+    public static float exp(float x) => MathF.Exp(x);
+    public static float log(float x) => MathF.Log(x);
+    public static float log10(float x) => MathF.Log10(x);
+    public static int abs(int x) => Math.Abs(x);
+    public static float abs(float x) => MathF.Abs(x);
+    public static float min(float a, float b) => MathF.Min(a, b);
+    public static float max(float a, float b) => MathF.Max(a, b);
+    public static int min(int a, int b) => Math.Min(a, b);
+    public static int max(int a, int b) => Math.Max(a, b);
+    public static int lround(float x) => (int)round(x);
+    public static void printf(string fmt, params object[] args) { }
+
+    /// <summary>C printf-style formatting for the subset used by the gauges (%d %i %u %f %.Nf %s %c %x %%, widths, 0 and - flags).</summary>
+    public static string sprintf(string fmt, params object[] args)
+    {
+        var sb = new StringBuilder();
+        int ai = 0;
+        for (int i = 0; i < fmt.Length; i++)
+        {
+            char c = fmt[i];
+            if (c != '%') { sb.Append(c); continue; }
+            if (i + 1 < fmt.Length && fmt[i + 1] == '%') { sb.Append('%'); i++; continue; }
+            int j = i + 1;
+            bool left = false, zero = false, plus = false, space = false;
+            for (; j < fmt.Length && "-0+ #".IndexOf(fmt[j]) >= 0; j++)
+            {
+                if (fmt[j] == '-') left = true; else if (fmt[j] == '0') zero = true; else if (fmt[j] == '+') plus = true; else if (fmt[j] == ' ') space = true;
+            }
+            int width = 0; while (j < fmt.Length && char.IsDigit(fmt[j])) width = width * 10 + (fmt[j++] - '0');
+            int prec = -1;
+            if (j < fmt.Length && fmt[j] == '.') { j++; prec = 0; while (j < fmt.Length && char.IsDigit(fmt[j])) prec = prec * 10 + (fmt[j++] - '0'); }
+            while (j < fmt.Length && "lhLqjzt".IndexOf(fmt[j]) >= 0) j++;
+            if (j >= fmt.Length) break;
+            char conv = fmt[j];
+            object arg = ai < args.Length ? args[ai++] : 0;
+            string s;
+            var inv = CultureInfo.InvariantCulture;
+            switch (conv)
+            {
+                case 'd': case 'i': case 'u':
+                    s = Convert.ToInt64(arg, inv).ToString(inv); break;
+                case 'f': case 'F':
+                    s = Convert.ToDouble(arg, inv).ToString("F" + (prec < 0 ? 6 : prec), inv); break;
+                case 'e': case 'E':
+                    s = Convert.ToDouble(arg, inv).ToString((conv == 'e' ? "e" : "E") + (prec < 0 ? 6 : prec), inv); break;
+                case 'g': case 'G':
+                    s = Convert.ToDouble(arg, inv).ToString("G" + (prec < 0 ? 6 : Math.Max(prec, 1)), inv); break;
+                case 'x': s = Convert.ToInt64(arg, inv).ToString("x", inv); break;
+                case 'X': s = Convert.ToInt64(arg, inv).ToString("X", inv); break;
+                case 'c': s = arg is char ch ? ch.ToString() : ((char)Convert.ToInt32(arg, inv)).ToString(); break;
+                case 's': s = arg?.ToString() ?? ""; if (prec >= 0 && s.Length > prec) s = s[..prec]; break;
+                default: s = ""; break;
+            }
+            if ("diufFeEgG".IndexOf(conv) >= 0 && !s.StartsWith('-')) { if (plus) s = "+" + s; else if (space) s = " " + s; }
+            if (s.Length < width)
+            {
+                if (left) s = s.PadRight(width);
+                else if (zero && "diufFeEgGxX".IndexOf(conv) >= 0)
+                {
+                    bool neg = s.StartsWith('-') || s.StartsWith('+');
+                    s = neg ? s[0] + s[1..].PadLeft(width - 1, '0') : s.PadLeft(width, '0');
+                }
+                else s = s.PadLeft(width);
+            }
+            sb.Append(s);
+            i = j;
+        }
+        return sb.ToString();
+    }
+}
+
+// ------------------------------------------------------------------ canvas (the immediate-mode backend)
+
+/// <summary>Collects coloured triangles in gauge millimetres (origin bottom-left, y up).</summary>
+public sealed class Canvas
+{
+    public readonly List<Vector2> Positions = new();
+    public readonly List<Vector4> Colors = new();
+    public float Width, Height;                     // gauge size (mm)
+    public float MmPerLinePixel = 0.22f;            // converts glLineWidth (pixels) to millimetres
+
+    internal Matrix3x2 Matrix = Matrix3x2.Identity;
+    internal readonly Stack<Matrix3x2> Stack = new();
+    internal Vector4 Color = Vector4.One;
+    internal float LineWidthPx = 1;
+    internal bool FillPolygons = true;
+    internal Vector4 Clip;                           // xmin, ymin, xmax, ymax (gauge mm)
+    internal int Mode = -1;
+    internal readonly List<Vector2> Verts = new();
+
+    public void Begin(float width, float height)
+    {
+        Positions.Clear(); Colors.Clear(); Stack.Clear();
+        Width = width; Height = height;
+        Matrix = Matrix3x2.Identity; Color = Vector4.One; LineWidthPx = 1; FillPolygons = true;
+        Clip = new Vector4(0, 0, width, height);
+    }
+
+    internal void SetComponentFrame(float x, float y, float w, float h)
+    {
+        Stack.Clear();
+        Matrix = Matrix3x2.CreateTranslation(x, y);
+        Clip = new Vector4(MathF.Max(x, 0), MathF.Max(y, 0), MathF.Min(x + w, Width), MathF.Min(y + h, Height));
+    }
+
+    internal void ResetFrame() { Stack.Clear(); Matrix = Matrix3x2.Identity; Clip = new Vector4(0, 0, Width, Height); }
+
+    // --- primitive emission (already in gauge space)
+
+    readonly List<Vector2> clipA = new(), clipB = new();
+
+    internal void Triangle(Vector2 a, Vector2 b, Vector2 c)
+    {
+        var ci = Clip;
+        if (MathF.Min(a.X, MathF.Min(b.X, c.X)) >= ci.X && MathF.Max(a.X, MathF.Max(b.X, c.X)) <= ci.Z &&
+            MathF.Min(a.Y, MathF.Min(b.Y, c.Y)) >= ci.Y && MathF.Max(a.Y, MathF.Max(b.Y, c.Y)) <= ci.W)
+        { Emit(a, b, c); return; }
+        clipA.Clear(); clipA.Add(a); clipA.Add(b); clipA.Add(c);
+        ClipEdge(clipA, clipB, p => p.X - ci.X); ClipEdge(clipB, clipA, p => ci.Z - p.X);
+        ClipEdge(clipA, clipB, p => p.Y - ci.Y); ClipEdge(clipB, clipA, p => ci.W - p.Y);
+        for (int i = 1; i + 1 < clipA.Count; i++) Emit(clipA[0], clipA[i], clipA[i + 1]);
+    }
+
+    static void ClipEdge(List<Vector2> input, List<Vector2> output, Func<Vector2, float> dist)
+    {
+        output.Clear();
+        for (int i = 0; i < input.Count; i++)
+        {
+            var p = input[i]; var q = input[(i + 1) % input.Count];
+            float dp = dist(p), dq = dist(q);
+            if (dp >= 0) output.Add(p);
+            if ((dp >= 0) != (dq >= 0)) output.Add(Vector2.Lerp(p, q, dp / (dp - dq)));
+        }
+    }
+
+    void Emit(Vector2 a, Vector2 b, Vector2 c)
+    {
+        Positions.Add(a); Positions.Add(b); Positions.Add(c);
+        Colors.Add(Color); Colors.Add(Color); Colors.Add(Color);
+    }
+
+    internal void Line(Vector2 a, Vector2 b, float widthMm)
+    {
+        var d = b - a;
+        float len = d.Length();
+        if (len < 1e-5f) return;
+        var n = new Vector2(-d.Y, d.X) / len * (widthMm * 0.5f);
+        var e = d / len * (widthMm * 0.35f);   // small overlap so strips join cleanly
+        Vector2 a0 = a - e, b0 = b + e;
+        Triangle(a0 + n, a0 - n, b0 - n);
+        Triangle(a0 + n, b0 - n, b0 + n);
+    }
+
+    internal float LineWidthMm => MathF.Max(LineWidthPx * MmPerLinePixel, 0.12f);
+    internal Vector2 Xf(float x, float y) => Vector2.Transform(new Vector2(x, y), Matrix);
+
+    internal void Flush()
+    {
+        var v = Verts;
+        int n = v.Count;
+        float w = LineWidthMm;
+        bool outline = !FillPolygons;
+        switch (Mode)
+        {
+            case GL.GL_POINTS:
+                foreach (var p in v) { var r = new Vector2(w * 0.6f, 0); var u = new Vector2(0, w * 0.6f); Triangle(p - r - u, p + r - u, p + r + u); Triangle(p - r - u, p + r + u, p - r + u); }
+                break;
+            case GL.GL_LINES:
+                for (int i = 0; i + 1 < n; i += 2) Line(v[i], v[i + 1], w);
+                break;
+            case GL.GL_LINE_STRIP:
+                for (int i = 0; i + 1 < n; i++) Line(v[i], v[i + 1], w);
+                break;
+            case GL.GL_LINE_LOOP:
+                for (int i = 0; i < n && n > 1; i++) Line(v[i], v[(i + 1) % n], w);
+                break;
+            case GL.GL_POLYGON:
+            case GL.GL_TRIANGLE_FAN:
+                if (outline) { for (int i = 0; i < n && n > 1; i++) Line(v[i], v[(i + 1) % n], w); }
+                else for (int i = 1; i + 1 < n; i++) Triangle(v[0], v[i], v[i + 1]);
+                break;
+            case GL.GL_TRIANGLES:
+                for (int i = 0; i + 2 < n; i += 3)
+                    if (outline) { Line(v[i], v[i + 1], w); Line(v[i + 1], v[i + 2], w); Line(v[i + 2], v[i], w); }
+                    else Triangle(v[i], v[i + 1], v[i + 2]);
+                break;
+            case GL.GL_TRIANGLE_STRIP:
+                for (int i = 0; i + 2 < n; i++) Triangle(v[i], v[i + 1], v[i + 2]);
+                break;
+            case GL.GL_QUADS:
+                for (int i = 0; i + 3 < n; i += 4)
+                    if (outline) { Line(v[i], v[i + 1], w); Line(v[i + 1], v[i + 2], w); Line(v[i + 2], v[i + 3], w); Line(v[i + 3], v[i], w); }
+                    else { Triangle(v[i], v[i + 1], v[i + 2]); Triangle(v[i], v[i + 2], v[i + 3]); }
+                break;
+            case GL.GL_QUAD_STRIP:
+                for (int i = 0; i + 3 < n; i += 2) { Triangle(v[i], v[i + 1], v[i + 3]); Triangle(v[i], v[i + 3], v[i + 2]); }
+                break;
+        }
+        v.Clear();
+    }
+}
+
+/// <summary>The OpenGL immediate-mode subset used by the gauges, drawing into <see cref="Current"/>.</summary>
+public static class GL
+{
+    [ThreadStatic] static Canvas? current;
+    public static Canvas Current { get => current ?? throw new InvalidOperationException("No canvas"); set => current = value; }
+
+    public const int GL_POINTS = 0, GL_LINES = 1, GL_LINE_LOOP = 2, GL_LINE_STRIP = 3, GL_TRIANGLES = 4, GL_TRIANGLE_STRIP = 5,
+        GL_TRIANGLE_FAN = 6, GL_QUADS = 7, GL_QUAD_STRIP = 8, GL_POLYGON = 9;
+    public const int GL_MODELVIEW = 100, GL_PROJECTION = 101, GL_FRONT = 102, GL_BACK = 103, GL_FRONT_AND_BACK = 104,
+        GL_FILL = 105, GL_LINE = 106, GL_POINT = 107, GL_LINE_STIPPLE = 108, GL_LINE_SMOOTH = 109, GL_BLEND = 110,
+        GL_POLYGON_SMOOTH = 111, GL_CLIP_PLANE0 = 112, GL_CLIP_PLANE1 = 113, GL_CLIP_PLANE2 = 114, GL_CLIP_PLANE3 = 115,
+        GL_TEXTURE_2D = 116, GL_DEPTH_TEST = 117, GL_SRC_ALPHA = 118, GL_ONE_MINUS_SRC_ALPHA = 119, GL_POLYGON_STIPPLE = 120,
+        GL_POINT_SMOOTH = 121, GL_SCISSOR_TEST = 122;
+
+    public static readonly Rgb COLOR_BLACK = new(0, 0, 0), COLOR_BLUE = new(0, 0, 255), COLOR_GREEN = new(0, 255, 0),
+        COLOR_RED = new(255, 0, 0), COLOR_CYAN = new(0, 255, 255), COLOR_MAGENTA = new(255, 0, 255), COLOR_YELLOW = new(255, 255, 0),
+        COLOR_WHITE = new(255, 255, 255), COLOR_ORANGE = new(255, 165, 0), COLOR_ORANGERED = new(255, 100, 0),
+        COLOR_GROUND = new(179, 102, 0), COLOR_SKY = new(0, 153, 204), COLOR_VIOLET = new(255, 0, 200),
+        COLOR_LIGHTBLUE = new(0, 189, 231), COLOR_DARKBLUE = new(0, 100, 200), COLOR_GRAYBLUE = new(51, 51, 76),
+        COLOR_GRAY15 = new(25, 25, 25), COLOR_GRAY25 = new(64, 64, 64), COLOR_GRAY35 = new(90, 90, 90), COLOR_GRAY40 = new(100, 100, 100),
+        COLOR_GRAY50 = new(128, 128, 128), COLOR_GRAY75 = new(192, 192, 192), COLOR_DARKVIOLETT = new(30, 14, 34);
+
+    public static void glBegin(int mode) { var c = Current; if (c.Mode >= 0) c.Flush(); c.Mode = mode; c.Verts.Clear(); }
+    public static void glEnd() { var c = Current; c.Flush(); c.Mode = -1; }
+    public static void glVertex2f(float x, float y) => Current.Verts.Add(Current.Xf(x, y));
+    public static void glVertex2d(float x, float y) => glVertex2f(x, y);
+    public static void glVertex3f(float x, float y, float z) => glVertex2f(x, y);
+    public static void glVertex2i(int x, int y) => glVertex2f(x, y);
+    public static void glColor3ub(Rgb c) => Current.Color = new Vector4(c.R / 255f, c.G / 255f, c.B / 255f, 1);
+    public static void glColor3ub(int r, int g, int b) => Current.Color = new Vector4(r / 255f, g / 255f, b / 255f, 1);
+    public static void glColor4ub(int r, int g, int b, int a) => Current.Color = new Vector4(r / 255f, g / 255f, b / 255f, a / 255f);
+    public static void glColor3f(float r, float g, float b) => Current.Color = new Vector4(r, g, b, 1);
+    public static void glColor4f(float r, float g, float b, float a) => Current.Color = new Vector4(r, g, b, a);
+    public static void glLineWidth(float w) => Current.LineWidthPx = w;
+    public static void glPointSize(float s) { }
+    public static void glPushMatrix() => Current.Stack.Push(Current.Matrix);
+    public static void glPopMatrix() { var c = Current; if (c.Stack.Count > 0) c.Matrix = c.Stack.Pop(); }
+    public static void glTranslatef(float x, float y, float z) { var c = Current; c.Matrix = Matrix3x2.CreateTranslation(x, y) * c.Matrix; }
+    public static void glTranslated(float x, float y, float z) => glTranslatef(x, y, z);
+    public static void glRotatef(float deg, float x, float y, float z)
+    {
+        var c = Current;
+        float s = z < 0 ? -1 : 1;
+        c.Matrix = Matrix3x2.CreateRotation(s * deg * MathF.PI / 180f) * c.Matrix;
+    }
+    public static void glScalef(float x, float y, float z) { var c = Current; c.Matrix = Matrix3x2.CreateScale(x, y) * c.Matrix; }
+    public static void glScaled(float x, float y, float z) => glScalef(x, y, z);
+    public static void glPolygonMode(int face, int mode) => Current.FillPolygons = mode != GL_LINE;
+    public static void glMatrixMode(int mode) { }
+    public static void glLoadIdentity() { }
+    public static void glEnable(int cap) { }
+    public static void glDisable(int cap) { }
+    public static void glLineStipple(int factor, int pattern) { }
+    public static void glBlendFunc(int a, int b) { }
+    public static void glHint(int a, int b) { }
+    public static void glFlush() { }
+    public static void glRectd(float x1, float y1, float x2, float y2)
+    {
+        var c = Current;
+        Vector2 a = c.Xf(x1, y1), b = c.Xf(x2, y1), d = c.Xf(x2, y2), e = c.Xf(x1, y2);
+        if (c.FillPolygons) { c.Triangle(a, b, d); c.Triangle(a, d, e); }
+        else { float w = c.LineWidthMm; c.Line(a, b, w); c.Line(b, d, w); c.Line(d, e, w); c.Line(e, a, w); }
+    }
+    public static void glRectf(float x1, float y1, float x2, float y2) => glRectd(x1, y1, x2, y2);
+}
+
+// ------------------------------------------------------------------ fonts
+
+/// <summary>Stroke font replacing OpenGC's FreeType fonts. Print(x, y) uses the text baseline, like FTGL.</summary>
+public sealed class FontManager
+{
+    readonly Dictionary<int, Vector2> sizes = new();
+    public int LoadDefaultFont() => 0;
+    public int LoadFont(string name) => name.Contains("MCDU", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+    public void SetSize(int font, float x, float y) => sizes[font] = new Vector2(x, y);
+    public void SetSmooth(int font, bool smooth) { }
+    public void SetOutline(int font, bool outline) { }
+    public void SetSpacing(int font, float spacing) { }
+
+    public void Print(float x, float y, string text, int font)
+    {
+        var size = sizes.TryGetValue(font, out var s) ? s : new Vector2(4, 4);
+        StrokeFont.Draw(GL.Current, x, y, text, size.X, size.Y);
+    }
+}
+
+public static class StrokeFont
+{
+    // Glyphs on a 4 × 6 grid (baseline y = 0, cap height y = 6). Strokes separated by '|'.
+    static readonly Dictionary<char, string> glyphs = new()
+    {
+        ['0'] = "1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0|0.6,1 3.4,5",
+        ['1'] = "0.8,4.8 2,6 2,0|0.8,0 3.2,0",
+        ['2'] = "0,5 1,6 3,6 4,5 4,3.8 0,0 4,0",
+        ['3'] = "0,5 1,6 3,6 4,5 4,4 3,3.2 1.4,3.2|3,3.2 4,2.3 4,1 3,0 1,0 0,1",
+        ['4'] = "3,0 3,6 0,1.8 4,1.8",
+        ['5'] = "4,6 0.3,6 0,3.3 3,3.6 4,2.6 4,1 3,0 1,0 0,1",
+        ['6'] = "3.8,5.4 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,2.4 3,3.4 1,3.4 0,2.4",
+        ['7'] = "0,6 4,6 1.3,0",
+        ['8'] = "1,3.2 0,4.2 0,5 1,6 3,6 4,5 4,4.2 3,3.2 1,3.2 0,2.2 0,1 1,0 3,0 4,1 4,2.2 3,3.2",
+        ['9'] = "0.2,0.6 1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,3.6 1,2.6 3,2.6 4,3.6",
+        ['A'] = "0,0 0,4 2,6 4,4 4,0|0,2.6 4,2.6",
+        ['B'] = "0,0 0,6 3,6 4,5 4,4 3,3.2 0,3.2|3,3.2 4,2.3 4,1 3,0 0,0",
+        ['C'] = "4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1",
+        ['D'] = "0,0 0,6 2.6,6 4,4.6 4,1.4 2.6,0 0,0",
+        ['E'] = "4,0 0,0 0,6 4,6|0,3.2 3,3.2",
+        ['F'] = "0,0 0,6 4,6|0,3.2 3,3.2",
+        ['G'] = "4,5 3,6 1,6 0,5 0,1 1,0 3,0 4,1 4,2.8 2.2,2.8",
+        ['H'] = "0,0 0,6|4,0 4,6|0,3.2 4,3.2",
+        ['I'] = "1,0 3,0|2,0 2,6|1,6 3,6",
+        ['J'] = "4,6 4,1 3,0 1,0 0,1",
+        ['K'] = "0,0 0,6|4,6 0,2|1.3,3.3 4,0",
+        ['L'] = "0,6 0,0 4,0",
+        ['M'] = "0,0 0,6 2,3 4,6 4,0",
+        ['N'] = "0,0 0,6 4,0 4,6",
+        ['O'] = "1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0",
+        ['P'] = "0,0 0,6 3,6 4,5 4,4 3,3 0,3",
+        ['Q'] = "1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0|2.4,1.6 4,-0.2",
+        ['R'] = "0,0 0,6 3,6 4,5 4,4 3,3 0,3|2,3 4,0",
+        ['S'] = "4,5 3,6 1,6 0,5 0,4 1,3.2 3,3.2 4,2.4 4,1 3,0 1,0 0,1",
+        ['T'] = "0,6 4,6|2,6 2,0",
+        ['U'] = "0,6 0,1 1,0 3,0 4,1 4,6",
+        ['V'] = "0,6 2,0 4,6",
+        ['W'] = "0,6 0.8,0 2,3.6 3.2,0 4,6",
+        ['X'] = "0,0 4,6|0,6 4,0",
+        ['Y'] = "0,6 2,3 4,6|2,3 2,0",
+        ['Z'] = "0,6 4,6 0,0 4,0",
+        ['.'] = "1.7,0 2.3,0 2.3,0.6 1.7,0.6 1.7,0",
+        [','] = "2.2,0.6 1.6,-0.8",
+        ['-'] = "0.8,3 3.2,3",
+        ['+'] = "0.6,3 3.4,3|2,1.6 2,4.4",
+        ['/'] = "0.4,0 3.6,6",
+        ['\\'] = "0.4,6 3.6,0",
+        [':'] = "2,0.6 2,1.2|2,3.8 2,4.4",
+        [';'] = "2,3.8 2,4.4|2.2,1.2 1.6,-0.6",
+        ['°'] = "1.2,5.4 1.8,6 2.4,5.4 1.8,4.8 1.2,5.4",
+        ['('] = "2.8,6.6 1.6,5 1.6,1 2.8,-0.6",
+        [')'] = "1.2,6.6 2.4,5 2.4,1 1.2,-0.6",
+        ['['] = "3,6.6 1.6,6.6 1.6,-0.6 3,-0.6",
+        [']'] = "1,6.6 2.4,6.6 2.4,-0.6 1,-0.6",
+        ['<'] = "3.6,5 0.4,3 3.6,1",
+        ['>'] = "0.4,5 3.6,3 0.4,1",
+        ['='] = "0.6,2 3.4,2|0.6,4 3.4,4",
+        ['%'] = "0,0 4,6|0.4,5.2 1.2,5.2 1.2,4.4 0.4,4.4 0.4,5.2|2.8,1.6 3.6,1.6 3.6,0.8 2.8,0.8 2.8,1.6",
+        ['*'] = "2,1.6 2,4.4|0.8,2.3 3.2,3.7|0.8,3.7 3.2,2.3",
+        ['\''] = "2,6 2,4.8",
+        ['"'] = "1.4,6 1.4,4.8|2.6,6 2.6,4.8",
+        ['_'] = "0,-0.4 4,-0.4",
+        ['!'] = "2,6 2,1.8|2,0 2,0.5",
+        ['?'] = "0,5 1,6 3,6 4,5 4,4 2,2.8 2,1.8|2,0 2,0.5",
+        ['^'] = "0.8,4 2,6 3.2,4",
+        ['|'] = "2,-0.6 2,6.6",
+        ['#'] = "1.2,0 1.6,6|2.8,0 3.2,6|0.2,2 4,2|0.4,4 4,4",
+        ['&'] = "4,0 1,4.4 1,5.4 1.8,6 2.6,5.4 2.6,4.6 0,2 0,0.8 0.8,0 2.2,0 4,2",
+        ['@'] = "3,2 3,4 1,4 1,2 3,2 4,2.6 4,5 3,6 1,6 0,5 0,1 1,0 3.4,0",
+        ['~'] = "0.4,3 1.2,3.6 2.8,2.4 3.6,3",
+    };
+
+    static readonly Dictionary<char, Vector2[][]> parsed = new();
+
+    static Vector2[][] Glyph(char ch)
+    {
+        if (parsed.TryGetValue(ch, out var g)) return g;
+        if (!glyphs.TryGetValue(ch, out var def))
+        {
+            char up = char.ToUpperInvariant(ch);
+            def = up != ch && glyphs.TryGetValue(up, out var d2) ? d2 : "";
+        }
+        g = def.Length == 0 ? Array.Empty<Vector2[]>() :
+            def.Split('|').Select(stroke => stroke.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p =>
+            {
+                var xy = p.Split(',');
+                return new Vector2(float.Parse(xy[0], CultureInfo.InvariantCulture), float.Parse(xy[1], CultureInfo.InvariantCulture));
+            }).ToArray()).ToArray();
+        parsed[ch] = g;
+        return g;
+    }
+
+    /// <summary>Character cell: cap height ≈ 0.95·size, advance ≈ 0.8·size (matches FTGL's 0.0135 scale on Vera).</summary>
+    public static float Advance(float sizeX) => 0.8f * sizeX;
+
+    public static void Draw(Canvas c, float x, float y, string text, float sx, float sy)
+    {
+        float ux = sx * 0.15f, uy = sy * 0.158f;
+        float width = MathF.Max(0.1f * MathF.Min(sx, sy), 0.16f);
+        float pen = x;
+        foreach (var ch in text)
+        {
+            bool lower = char.IsLower(ch);
+            float lx = lower ? ux * 0.82f : ux, ly = lower ? uy * 0.78f : uy;
+            foreach (var stroke in Glyph(ch))
+            {
+                if (stroke.Length == 1) continue;
+                for (int i = 0; i + 1 < stroke.Length; i++)
+                {
+                    var a = c.Xf(pen + 0.08f * sx + stroke[i].X * lx, y + stroke[i].Y * ly);
+                    var b = c.Xf(pen + 0.08f * sx + stroke[i + 1].X * lx, y + stroke[i + 1].Y * ly);
+                    c.Line(a, b, width);
+                }
+            }
+            pen += lower ? Advance(sx) * 0.86f : Advance(sx);
+        }
+    }
+}
+
+// ------------------------------------------------------------------ circles
+
+public sealed class CircleEvaluator
+{
+    float xo, yo, start, end, degPerPoint = 10, radius = 1, ratio = 0.5f;
+    int nper100;
+    public void SetOrigin(float x, float y) { xo = x; yo = y; }
+    public void SetArcStartEnd(float s, float e) { start = s; end = e; }
+    public void SetDegreesPerPoint(float d) => degPerPoint = d;
+    public void SetRadius(float r) => radius = r > 0 ? r : 1;
+    public void SetDashed(int n, float r) { nper100 = n; ratio = r; }
+
+    public void Evaluate()
+    {
+        float pi = MathF.PI;
+        float startRad = start / 180 * pi, endRad = end / 180 * pi, step = MathF.Max(degPerPoint, 0.1f) / 180 * pi;
+        if (startRad > endRad) endRad += 2 * pi;
+        float cur = startRad;
+        if (nper100 > 0)
+        {
+            GL.glEnd();
+            float perimeter = 2 * radius * pi;
+            float dashes = perimeter / 100f * nper100;
+            float radPerDash = 2 * pi / MathF.Max(dashes, 1);
+            do
+            {
+                float dashEnd = cur + radPerDash * ratio;
+                GL.glBegin(GL.GL_LINE_STRIP);
+                do { GL.glVertex2f(radius * MathF.Sin(cur) + xo, radius * MathF.Cos(cur) + yo); cur += step; } while (cur < dashEnd);
+                GL.glVertex2f(radius * MathF.Sin(dashEnd) + xo, radius * MathF.Cos(dashEnd) + yo);
+                GL.glEnd();
+                cur += radPerDash * (1 - ratio);
+            } while (cur < endRad);
+            GL.glBegin(GL.GL_LINE_STRIP);
+        }
+        else
+        {
+            do { GL.glVertex2f(radius * MathF.Sin(cur) + xo, radius * MathF.Cos(cur) + yo); cur += step; } while (cur < endRad);
+            GL.glVertex2f(radius * MathF.Sin(endRad) + xo, radius * MathF.Cos(endRad) + yo);
+        }
+    }
+}
+
+public static class OgcUtil
+{
+    public static void drawDashedLine(float x0, float y0, float x1, float y1, float nper100, float ratio)
+    {
+        float length = MathF.Sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+        int n = (int)(length / 100f * nper100);
+        for (int i = 0; i < n; i++)
+        {
+            GL.glBegin(GL.GL_LINES);
+            GL.glVertex2f(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n);
+            GL.glVertex2f(x0 + (x1 - x0) * (i + ratio) / n, y0 + (y1 - y0) * (i + ratio) / n);
+            GL.glEnd();
+        }
+    }
+}
+
+// ------------------------------------------------------------------ gauge object model
+
+public class DataSource
+{
+    public int AcfType;
+    public int GetAcfType() => AcfType;
+}
+
+public abstract class RenderObject
+{
+    public OrderedPair m_PhysicalPosition = new(), m_PhysicalSize = new(), m_Scale = new(1, 1);
+    protected RenderObject? m_pParentRenderObject;
+    protected int m_Font;
+    protected int m_Arg;
+    public static FontManager m_pFontManager = new();
+    public static DataSource m_pDataSource = new();
+
+    public void SetParentRenderObject(RenderObject parent) => m_pParentRenderObject = parent;
+    public void SetPosition(float x, float y) { m_PhysicalPosition.x = x; m_PhysicalPosition.y = y; }
+    public void SetSize(float x, float y) { m_PhysicalSize.x = x; m_PhysicalSize.y = y; }
+    public void SetArg(int a) => m_Arg = a;
+    public int GetArg() => m_Arg;
+    public OrderedPair GetPhysicalPosition() => m_PhysicalPosition;
+    public OrderedPair GetPhysicalSize() => m_PhysicalSize;
+    public virtual void Render() { }
+    public virtual void OnMouseDown(int button, float x, float y) { }
+}
+
+public class GaugeComponent : RenderObject
+{
+    /// <summary>Sets the component's frame: origin at its physical position, clipped to its rectangle.</summary>
+    public override void Render()
+    {
+        var parent = m_pParentRenderObject?.GetPhysicalPosition() ?? new OrderedPair();
+        GL.Current.SetComponentFrame(m_PhysicalPosition.x * m_Scale.x + (m_pParentRenderObject is Gauge ? 0 : parent.x),
+                                     m_PhysicalPosition.y * m_Scale.y + (m_pParentRenderObject is Gauge ? 0 : parent.y),
+                                     m_PhysicalSize.x * m_Scale.x, m_PhysicalSize.y * m_Scale.y);
+        GL.glScalef(m_Scale.x, m_Scale.y, 1);
+    }
+}
+
+public class Gauge : RenderObject
+{
+    protected readonly List<GaugeComponent> m_GaugeComponentList = new();
+    protected bool m_DrawGaugeOutline;
+    public void AddGaugeComponent(GaugeComponent c) { c.SetArg(m_Arg); m_GaugeComponentList.Add(c); }
+    public void SetGaugeOutline(bool b) => m_DrawGaugeOutline = b;
+    public new void SetArg(int a) { m_Arg = a; foreach (var c in m_GaugeComponentList) c.SetArg(a); }
+
+    public override void Render()
+    {
+        GL.Current.ResetFrame();
+        foreach (var c in m_GaugeComponentList) c.Render();
+        GL.Current.ResetFrame();
+    }
+
+    /// <summary>Renders this gauge into a fresh canvas covering its physical size.</summary>
+    public void RenderInto(Canvas canvas)
+    {
+        GL.Current = canvas;
+        canvas.Begin(m_PhysicalSize.x, m_PhysicalSize.y);
+        Render();
+        if (canvas.Mode >= 0) GL.glEnd();
+    }
+}

@@ -1,5 +1,7 @@
 # Aerolume
 
+**Licence: GPL-3.0-or-later** (see `LICENSE` and `CREDITS.md`). The 737 displays are ported from xpopengc (GPL).
+
 An original flight simulator for iOS, built from scratch in **C# on .NET for iOS** with its **own Metal renderer**.
 
 ## What's in it
