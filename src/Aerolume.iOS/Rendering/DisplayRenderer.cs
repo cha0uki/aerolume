@@ -135,7 +135,7 @@ sealed class DisplayRenderer
             ring[slot] = device.CreateBuffer(Math.Max(bytes * 3 / 2, 65536), MTLResourceOptions.StorageModeShared);
         var buf = ring[slot]!;
         var dst = (DisplayVertex*)buf.Contents.ToPointer();
-        var black = new Vector4(0, 0, 0, 1);
+        var black = Canvas.Background;
         Vector2[] quad = { new(0, 0), new(1, 0), new(1, 1), new(0, 0), new(1, 1), new(0, 1) };
         for (int i = 0; i < 6; i++) dst[i] = new DisplayVertex { Pos = quad[i], Color = black };
         var offsets = new int[3];
@@ -174,7 +174,8 @@ sealed class DisplayRenderer
                 var rp = MTLRenderPassDescriptor.CreateRenderPassDescriptor();
                 rp.ColorAttachments[0].Texture = tex;
                 rp.ColorAttachments[0].LoadAction = MTLLoadAction.Clear;
-                rp.ColorAttachments[0].ClearColor = new MTLClearColor(0, 0, 0, 1);
+                var bg = Canvas.Background;   // clear colour is linear for an sRGB target
+                rp.ColorAttachments[0].ClearColor = new MTLClearColor(Math.Pow(bg.X, 2.2), Math.Pow(bg.Y, 2.2), Math.Pow(bg.Z, 2.2), 1);
                 rp.ColorAttachments[0].StoreAction = MTLStoreAction.Store;
                 var enc = cb.CreateRenderCommandEncoder(rp)!;
                 enc.SetRenderPipelineState(displayPipeline);

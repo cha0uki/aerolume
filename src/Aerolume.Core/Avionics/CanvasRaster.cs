@@ -16,6 +16,7 @@ public static class CanvasRaster
         height = (int)MathF.Round(c.Height * scale);
         int ss = 2, W = width * ss, H = height * ss;
         var acc = new Vector4[W * H];
+        Array.Fill(acc, new Vector4(Canvas.Background.X, Canvas.Background.Y, Canvas.Background.Z, 1));
         var pos = c.Positions; var col = c.Colors;
         for (int t = 0; t + 2 < pos.Count; t += 3)
         {

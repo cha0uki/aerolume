@@ -219,6 +219,8 @@ public sealed class Canvas
 {
     public readonly List<Vector2> Positions = new();
     public readonly List<Vector4> Colors = new();
+    /// <summary>Display background (dark navy of the real glass displays, sRGB).</summary>
+    public static readonly Vector4 Background = new(6 / 255f, 16 / 255f, 27 / 255f, 1);
     public float Width, Height;                     // gauge size (mm)
     public float MmPerLinePixel = 0.22f;            // converts glLineWidth (pixels) to millimetres
 
@@ -360,8 +362,8 @@ public static class GL
     public static readonly Rgb COLOR_BLACK = new(0, 0, 0), COLOR_BLUE = new(0, 0, 255), COLOR_GREEN = new(0, 255, 0),
         COLOR_RED = new(255, 0, 0), COLOR_CYAN = new(0, 255, 255), COLOR_MAGENTA = new(255, 0, 255), COLOR_YELLOW = new(255, 255, 0),
         COLOR_WHITE = new(255, 255, 255), COLOR_ORANGE = new(255, 165, 0), COLOR_ORANGERED = new(255, 100, 0),
-        COLOR_GROUND = new(179, 102, 0), COLOR_SKY = new(0, 153, 204), COLOR_VIOLET = new(255, 0, 200),
-        COLOR_LIGHTBLUE = new(0, 189, 231), COLOR_DARKBLUE = new(0, 100, 200), COLOR_GRAYBLUE = new(51, 51, 76),
+        COLOR_GROUND = new(179, 99, 19), COLOR_SKY = new(0, 139, 212), COLOR_VIOLET = new(255, 0, 200),
+        COLOR_LIGHTBLUE = new(0, 189, 231), COLOR_DARKBLUE = new(0, 100, 200), COLOR_GRAYBLUE = new(116, 109, 106)   /* tape grey, as on the real display */,
         COLOR_GRAY15 = new(25, 25, 25), COLOR_GRAY25 = new(64, 64, 64), COLOR_GRAY35 = new(90, 90, 90), COLOR_GRAY40 = new(100, 100, 100),
         COLOR_GRAY50 = new(128, 128, 128), COLOR_GRAY75 = new(192, 192, 192), COLOR_DARKVIOLETT = new(30, 14, 34);
 
@@ -434,7 +436,7 @@ public static class StrokeFont
     // Glyphs on a 4 × 6 grid (baseline y = 0, cap height y = 6). Strokes separated by '|'.
     static readonly Dictionary<char, string> glyphs = new()
     {
-        ['0'] = "1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0|0.6,1 3.4,5",
+        ['0'] = "1.2,0 2.8,0 3.6,0.4 4,1.2 4,4.8 3.6,5.6 2.8,6 1.2,6 0.4,5.6 0,4.8 0,1.2 0.4,0.4 1.2,0",
         ['1'] = "0.8,4.8 2,6 2,0|0.8,0 3.2,0",
         ['2'] = "0,5 1,6 3,6 4,5 4,3.8 0,0 4,0",
         ['3'] = "0,5 1,6 3,6 4,5 4,4 3,3.2 1.4,3.2|3,3.2 4,2.3 4,1 3,0 1,0 0,1",
@@ -458,7 +460,7 @@ public static class StrokeFont
         ['L'] = "0,6 0,0 4,0",
         ['M'] = "0,0 0,6 2,3 4,6 4,0",
         ['N'] = "0,0 0,6 4,0 4,6",
-        ['O'] = "1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0",
+        ['O'] = "1.2,0 2.8,0 3.6,0.4 4,1.2 4,4.8 3.6,5.6 2.8,6 1.2,6 0.4,5.6 0,4.8 0,1.2 0.4,0.4 1.2,0",
         ['P'] = "0,0 0,6 3,6 4,5 4,4 3,3 0,3",
         ['Q'] = "1,0 3,0 4,1 4,5 3,6 1,6 0,5 0,1 1,0|2.4,1.6 4,-0.2",
         ['R'] = "0,0 0,6 3,6 4,5 4,4 3,3 0,3|2,3 4,0",
@@ -554,9 +556,10 @@ public static class StrokeFont
     public static void Draw(Canvas c, float x, float y, string text, float sx, float sy)
     {
         // Cap height ≈ 0.98 × size (Vera's 0.73 em); the digit grid is 4 units wide, ink ≈ 0.78 × advance.
-        float uy = sy * 0.98f / 6f;
-        float uxBase = 0.78f * 0.636f * EmPerSize * sx / 4f;
-        float width = MathF.Max(0.1f * MathF.Min(sx, sy), 0.16f);
+        // Condensed, heavy strokes like the real display font: digits about 0.55 × as wide as they are tall.
+        float uy = sy * 1.0f / 6f;
+        float uxBase = 0.64f * 0.636f * EmPerSize * sx / 4f;
+        float width = MathF.Max(0.135f * MathF.Min(sx, sy), 0.2f);
         float pen = x;
         foreach (var ch in text)
         {
@@ -572,9 +575,11 @@ public static class StrokeFont
                 if (stroke.Length == 1) continue;
                 for (int i = 0; i + 1 < stroke.Length; i++)
                 {
-                    var a = c.Xf(ox + stroke[i].X * ux, y + stroke[i].Y * ly);
-                    var b = c.Xf(ox + stroke[i + 1].X * ux, y + stroke[i + 1].Y * ly);
-                    c.Line(a, b, width);
+                    var p0 = new Vector2(ox + stroke[i].X * ux, y + stroke[i].Y * ly);
+                    var p1 = new Vector2(ox + stroke[i + 1].X * ux, y + stroke[i + 1].Y * ly);
+                    var dir = p1 - p0;
+                    if (dir.LengthSquared() > 1e-8f) { dir = Vector2.Normalize(dir) * (width * 0.5f); p0 -= dir; p1 += dir; }   // square caps close the joins
+                    c.Line(c.Xf(p0.X, p0.Y), c.Xf(p1.X, p1.Y), width);
                 }
             }
             pen += adv;

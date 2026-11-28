@@ -51,7 +51,7 @@ public sealed class AvionicsBridge
         SetF("sim/cockpit/misc/barometer_setting2", BaroInHg);
         SetF("sim/cockpit/misc/radio_altimeter_minimum", 200);
         SetF("sim/weather/aircraft/temperature_ambient_deg_c", 15 - 0.0065f * t.AltitudeFt / Units.FtPerM);
-        SetF("sim/time/framerate_period", dt);
+        // sim/time/framerate_period left unset: the EICAS would print an FPS counter
         // autopilot targets (MCP); FMA modes default off until the autopilot lands
         SetF("sim/cockpit/autopilot/airspeed", SelectedSpeedKt);
         SetI("sim/cockpit/autopilot/airspeed_is_mach", 0);
