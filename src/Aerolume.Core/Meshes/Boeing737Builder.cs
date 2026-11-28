@@ -23,13 +23,16 @@ public static class Boeing737Builder
     static readonly Vector4 Tyre = new(0.045f, 0.045f, 0.05f, 1);
     static readonly Vector4 WingGrey = new(0.79f, 0.81f, 0.84f, 1);
 
+    /// <summary>Captain eye point; keep in sync with AircraftDefinition.CockpitEye.</summary>
+    public static readonly Vector3 Eye = new(-0.53f, 0.95f, -15.9f);
+
     public static AircraftModel Build() => new()
     {
         Fuselage = Fuselage(),
         Airframe = Airframe(),
         Gear = Gear(),
-        Cockpit = AircraftMeshBuilder.BuildCockpit(0.3f),
-        CockpitScreens = AircraftMeshBuilder.BuildCockpitScreens(0.3f),
+        Cockpit = CockpitBuilder.Build(Eye),
+        CockpitScreens = CockpitBuilder.Screens(Eye),
         Livery = Livery(),
         WingRootX = 1.9f, WingTipX = 17.2f,
     };

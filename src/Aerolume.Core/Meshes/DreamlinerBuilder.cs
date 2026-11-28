@@ -23,13 +23,16 @@ public static class DreamlinerBuilder
     static readonly Vector4 Tyre = new(0.045f, 0.045f, 0.05f, 1);
     static readonly Vector4 WingGrey = new(0.80f, 0.82f, 0.85f, 1);
 
+    /// <summary>Captain eye point; keep in sync with AircraftDefinition.CockpitEye.</summary>
+    public static readonly Vector3 Eye = new(-0.62f, 1.05f, -23.4f);
+
     public static AircraftModel Build() => new()
     {
         Fuselage = Fuselage(),
         Airframe = Airframe(),
         Gear = Gear(),
-        Cockpit = AircraftMeshBuilder.BuildCockpit(-7.2f),
-        CockpitScreens = AircraftMeshBuilder.BuildCockpitScreens(-7.2f),
+        Cockpit = CockpitBuilder.Build(Eye),
+        CockpitScreens = CockpitBuilder.Screens(Eye),
         Livery = Livery(),
         WingRootX = 2.8f, WingTipX = 30.05f,
     };

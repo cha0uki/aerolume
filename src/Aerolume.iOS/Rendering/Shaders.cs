@@ -237,6 +237,7 @@ fragment float4 fs_lit(VOut in [[stage_in]],
     }
 
     color += o.emissive.rgb;
+    if (interior) color += base.rgb * 0.05 * f.params.z;    // dim panel flood lighting at night
     // Self-lit display texels (alpha marks the live display area)
     if (o.emissive.w > 0.0) color += texel.rgb * texel.a * o.emissive.w;
     color = applyFog(color, in.world, f);

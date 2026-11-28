@@ -31,13 +31,16 @@ public static class AircraftMeshBuilder
 
     public const float NoseZ = -19.4f, TailZ = 22.6f;
 
+    /// <summary>Captain eye point; keep in sync with AircraftDefinition.CockpitEye.</summary>
+    public static readonly Vector3 Eye = new(-0.55f, 1.0f, -16.2f);
+
     public static AircraftModel Build() => new()
     {
         Fuselage = BuildFuselage(),
         Airframe = BuildAirframe(),
         Gear = BuildGear(),
-        Cockpit = BuildCockpit(),
-        CockpitScreens = BuildCockpitScreens(),
+        Cockpit = CockpitBuilder.Build(Eye),
+        CockpitScreens = CockpitBuilder.Screens(Eye),
         Livery = BuildLivery(),
     };
 
