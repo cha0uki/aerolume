@@ -1,0 +1,8 @@
+.DS_Store
+*.xcodeproj/
+build/
+DerivedData/
+Payload/
+*.ipa
+Tools/FlightTest/flighttest
+Tools/Snapshot/snapshot

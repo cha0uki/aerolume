@@ -1,0 +1,45 @@
+name: Build iOS app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test-physics:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Flight model checks
+        run: |
+          cd Tools/FlightTest
+          swiftc -O ../../Aerolume/Sim/*.swift main.swift -o flighttest
+          ./flighttest
+
+  build-ipa:
+    runs-on: macos-15
+    needs: test-physics
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build (unsigned, device)
+        run: |
+          xcodebuild -project Aerolume.xcodeproj -scheme Aerolume -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tail -n 40
+          test -d build/Build/Products/Release-iphoneos/Aerolume.app
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/Aerolume.app Payload/
+          zip -qry Aerolume-unsigned.ipa Payload
+          ls -l Aerolume-unsigned.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Aerolume-unsigned-ipa
+          path: Aerolume-unsigned.ipa
+          retention-days: 30
