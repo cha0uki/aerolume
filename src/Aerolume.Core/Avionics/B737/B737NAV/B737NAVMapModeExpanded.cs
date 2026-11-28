@@ -270,8 +270,7 @@ public class B737NAVMapModeExpanded : NavComponent
 	      xPos2 = xPos1 + 100.0f*sin(course_rad);
 	      yPos2 = yPos1 + 100.0f*cos(course_rad);
 
-	      int n = (int)( (int)(calcLineCircleIntersect( xPos1, yPos1, xPos2, yPos2, map_size,
-					       &ixPos1, &iyPos1, &ixPos2, &iyPos2)));
+	      int n = (int)( (int)(calcLineCircleIntersect( xPos1, yPos1, xPos2, yPos2, map_size, out ixPos1, out iyPos1, out ixPos2, out iyPos2)));
 	    
 	      if (n == 2) {
 		glPushMatrix();
@@ -379,8 +378,7 @@ public class B737NAVMapModeExpanded : NavComponent
 	      xPos2 = xPos1 + 100.0f*sin(course_rad);
 	      yPos2 = yPos1 + 100.0f*cos(course_rad);
 
-	      int n = (int)( (int)(calcLineCircleIntersect( xPos1, yPos1, xPos2, yPos2, map_size,
-					       &ixPos1, &iyPos1, &ixPos2, &iyPos2)));
+	      int n = (int)( (int)(calcLineCircleIntersect( xPos1, yPos1, xPos2, yPos2, map_size, out ixPos1, out iyPos1, out ixPos2, out iyPos2)));
 	    
 	      if (n == 2) {
 		glPushMatrix();
@@ -458,14 +456,14 @@ public class B737NAVMapModeExpanded : NavComponent
       glLineWidth(lineWidth);
       glBegin(GL_LINE_LOOP);
       glVertex2f(m_PhysicalSize.x*(acf_x-0.030f), m_PhysicalSize.y*(acf_y-0.070f));
-      glVertex2f(m_PhysicalSize.xacf_x[0.030f], m_PhysicalSize.y*(acf_y-0.070f));
+      glVertex2f(m_PhysicalSize.x*(acf_x+0.030f), m_PhysicalSize.y*(acf_y-0.070f));
       glVertex2f(m_PhysicalSize.x*acf_x, m_PhysicalSize.y*acf_y);
       glEnd();
 
       if (heading_map != FLT_MISS) {
 	glColor3ub(COLOR_WHITE);
 	glBegin(GL_LINE_STRIP);
-	glVertex2f(m_PhysicalSize.x*acf_x, m_PhysicalSize.yacf_y[0.080f]);
+	glVertex2f(m_PhysicalSize.x*acf_x, m_PhysicalSize.y*(acf_y+0.080f));
 	glVertex2f(m_PhysicalSize.x*acf_x, m_PhysicalSize.y*map_y_max);
 	glEnd();
       } else {

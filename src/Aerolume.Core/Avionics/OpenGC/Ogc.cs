@@ -162,6 +162,19 @@ public static class CMath
     /// xpopengc's lonlat2gnomonic (spherical earth, Zibo simplification cos_c = 1): metres east and
     /// "minus north" of (lon0, lat0). Computed in double precision.
     /// </summary>
+    /// <summary>xpopengc's line/circle intersection (circle of radius R at the origin); returns 0, 1 or 2.</summary>
+    public static int calcLineCircleIntersect(float x1, float y1, float x2, float y2, float R, out float ix1, out float iy1, out float ix2, out float iy2)
+    {
+        ix1 = iy1 = ix2 = iy2 = 0;
+        float dx = x2 - x1, dy = y2 - y1;
+        float a = dx * dx + dy * dy, b = 2 * (x1 * dx + y1 * dy), c = x1 * x1 + y1 * y1 - R * R;
+        float D = b * b - 4 * a * c;
+        if (D < 0 || a == 0) return 0;
+        float sq = MathF.Sqrt(D), t1 = (-b + sq) / (2 * a), t2 = (-b - sq) / (2 * a);
+        ix1 = x1 + t1 * dx; iy1 = y1 + t1 * dy; ix2 = x1 + t2 * dx; iy2 = y1 + t2 * dy;
+        return D > 0 ? 2 : 1;
+    }
+
     public static void lonlat2gnomonic(float lon, float lat, out float x, out float y, float lon0, float lat0)
     {
         const double a = 6378137.0, dtor = 0.0174533;

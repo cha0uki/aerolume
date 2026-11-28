@@ -44,6 +44,7 @@ public partial class B737NAV : Gauge
 
     public B737NAV()
     {
+  printf("B737NAV constructed\n");
         
   // We want to draw an outline
   this.SetGaugeOutline(false);

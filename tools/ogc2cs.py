@@ -106,6 +106,8 @@ def convert_body(body, ptr_names, cls):
     b = re.sub(r'\(\s*\*\s*(\w+)\s*\)\s*\.', r'\1.', b)
     b = re.sub(r'\.c_str\(\)', '', b)
     b = re.sub(r'\(\s*(?:const\s+)?(?:unsigned\s+)?char\s*\*\s*\)', '', b)
+    b = re.sub(r'\bcalcLineCircleIntersect\s*\(([^;]*?),\s*&\s*(\w+)\s*,\s*&\s*(\w+)\s*,\s*&\s*(\w+)\s*,\s*&\s*(\w+)\s*\)',
+               r'calcLineCircleIntersect(\1, out \2, out \3, out \4, out \5)', b)
     b = re.sub(r'\blonlat2gnomonic\s*\(\s*&?\s*(\w+)\s*,\s*&?\s*(\w+)\s*,\s*&\s*(\w+)\s*,\s*&\s*(\w+)\s*,\s*&?\s*(\w+)\s*,\s*&?\s*(\w+)\s*\)',
                r'lonlat2gnomonic(\1, \2, out \3, out \4, \5, \6)', b)
     b = re.sub(r'\b(GaugeComponent|Gauge)::(Render|OnMouseDown)\s*\(', r'base.\2(', b)
@@ -125,7 +127,8 @@ def convert_body(body, ptr_names, cls):
     b = re.sub(r'\b(float|int|double)\s*\*\s*(\w+)\s*,\s*\*\s*(\w+)\s*;',
                lambda m: (ptr_names.update([m.group(2), m.group(3)]) or '') + f'{PTR_TYPES[m.group(1)]} {m.group(2)} = null!; {PTR_TYPES[m.group(1)]} {m.group(3)} = null!;', b)
 
-    b = re.sub(r'\*\s*\(\s*(\w+)\s*\+\s*([^()]+?)\s*\)', r'\1[\2]', b)
+    # *(p + n) -> p[n], only for real pointers (not multiplications like x*(a+b))
+    b = re.sub(r'\*\s*\(\s*(\w+)\s*\+\s*([^()]+?)\s*\)', lambda m: f'{m.group(1)}[{m.group(2)}]' if m.group(1) in ptr_names else m.group(0), b)
 
     # object pointers: Foo* x = new Foo(...)  /  Foo *x;
     b = re.sub(r'\b([A-Z]\w+)\s*\*\s*(\w+)\s*=\s*new\b', r'var \2 = new', b)
